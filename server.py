@@ -522,6 +522,22 @@ def track_cover(track_id: str, u=Depends(current_user)):
         raise HTTPException(404, "Обложка не найдена")
     return stream_bytes(x["cover_data"], x["cover_type"] or "image/jpeg")
 
+@app.get("/api/public/tracks/{track_id}/cover")
+def public_track_cover(track_id: str):
+    # Approved track covers are public media; browser caching avoids repeated downloads.
+    with db_conn() as conn:
+        x = conn.execute(
+            "SELECT cover_data,cover_type FROM tracks WHERE id=%s AND approved=TRUE",
+            (track_id,)
+        ).fetchone()
+    if not x or x["cover_data"] is None:
+        raise HTTPException(404, "Обложка не найдена")
+    return StreamingResponse(
+        iter([bytes(x["cover_data"])]),
+        media_type=x["cover_type"] or "image/jpeg",
+        headers={"Cache-Control": "public, max-age=86400"}
+    )
+
 @app.get("/api/rooms")
 def get_rooms(u=Depends(current_user)):
     with db_conn() as conn:
