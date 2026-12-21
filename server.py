@@ -560,7 +560,7 @@ def public_track_audio(track_id: str, range_header: Optional[str] = Header(defau
     }
     if range_header:
         import re
-        match = re.fullmatch(r"bytes=(\\d*)-(\\d*)", range_header.strip())
+        match = re.fullmatch(r"bytes=(\d*)-(\d*)", range_header.strip())
         if not match or (not match.group(1) and not match.group(2)):
             raise HTTPException(416, "Некорректный диапазон", headers={"Content-Range": f"bytes */{total}"})
         first, last = match.groups()
