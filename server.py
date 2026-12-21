@@ -538,6 +538,22 @@ def public_track_cover(track_id: str):
         headers={"Cache-Control": "public, max-age=86400"}
     )
 
+@app.get("/api/public/tracks/{track_id}/audio")
+def public_track_audio(track_id: str):
+    # Approved catalog tracks are public; let the browser audio element stream them directly.
+    with db_conn() as conn:
+        x = conn.execute(
+            "SELECT audio_data,audio_type FROM tracks WHERE id=%s AND approved=TRUE",
+            (track_id,)
+        ).fetchone()
+    if not x:
+        raise HTTPException(404, "Трек не найден")
+    return StreamingResponse(
+        iter([bytes(x["audio_data"])]),
+        media_type=x["audio_type"] or "audio/mpeg",
+        headers={"Cache-Control": "public, max-age=3600"}
+    )
+
 @app.get("/api/rooms")
 def get_rooms(u=Depends(current_user)):
     with db_conn() as conn:
