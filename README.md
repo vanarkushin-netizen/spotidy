@@ -1,0 +1,2 @@
+# spotidy
+Spotidy — Your Music
