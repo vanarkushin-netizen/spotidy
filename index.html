@@ -410,41 +410,39 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
 
-/* Layout correction: consistent button geometry and alignment */
+/* Unified layout sizing: desktop + mobile */
 button{font-family:inherit;line-height:1.2}
 .btn,.btn2,.danger,.premium-btn,.chip,.profile-btn,.circle,.play,.icon,.card-play,.library-head button{
- display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;
+ display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;box-sizing:border-box;
 }
 .btn,.btn2,.danger,.premium-btn{white-space:nowrap;line-height:1.15}
 .btn{min-height:44px;padding:0 20px}
-.btn2{min-height:42px;padding:0 17px}
+.btn2{min-height:40px;padding:0 17px}
 .danger{min-height:40px;padding:0 15px}
 .premium-btn{min-height:38px;gap:7px;padding:0 16px}
 .premium-btn .ico{width:17px;height:17px;display:grid;place-items:center;font-size:0}
 .premium-btn .svg-ico{width:17px;height:17px}
-.circle{width:36px;height:36px;flex:0 0 36px;padding:0}
-.icon{width:36px;height:36px;min-width:36px;min-height:36px;padding:0;flex:0 0 36px}
+.circle{width:36px;height:36px;min-width:36px;min-height:36px;flex:0 0 36px;padding:0}
+.icon{width:34px;height:34px;min-width:34px;min-height:34px;flex:0 0 34px;padding:0}
 .icon .svg-ico{width:19px;height:19px}
 .play{width:38px;height:38px;min-width:38px;min-height:38px;flex:0 0 38px;padding:0}
 .chip{min-height:34px;padding:0 13px;line-height:1}
 .nav{display:flex;align-items:center;justify-content:flex-start;line-height:1.25}
 .nav .ico{flex:0 0 22px}
-.library-head{min-height:36px;gap:10px}
-.library-title{display:flex;align-items:center;gap:9px;min-width:0}
-.library-title .ico{width:20px;height:20px;display:grid;place-items:center;font-size:0;flex:0 0 20px}
-.library-title .svg-ico{width:19px;height:19px}
-.library-head button{width:34px;height:34px;flex:0 0 34px;border-radius:50%;font-size:0;padding:0}
+.library-head{min-height:38px;gap:10px}
+.library-head button{width:34px;height:34px;min-width:34px;min-height:34px;flex:0 0 34px;border-radius:50%;font-size:0;padding:0}
 .library-head button:hover{background:#ffffff12;color:#fff}
-.library-head button .ico{display:grid;place-items:center;font-size:0}
-.library-head button .svg-ico{width:19px;height:19px}
+.section-head{align-items:center;min-height:40px}
+.section-head>div{min-width:0}
+.section-head>button{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 13px;border-radius:22px;white-space:nowrap;line-height:1.15}
+.section-head>button:hover{background:#ffffff12;color:#fff}
+.field input,.field select{min-height:44px}
+.field textarea{min-height:96px}
 .row{align-items:flex-end}
 .row>.field{min-width:0}
-.section-head{align-items:center;min-height:38px}
-.section-head>button{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:7px 12px;border-radius:22px;white-space:nowrap;line-height:1.15}
-.section-head>button:hover{background:#ffffff12;color:#fff}
-.track{align-items:center;min-width:0}
+.track{align-items:center;min-width:0;min-height:64px}
 .track-actions{display:flex;align-items:center;justify-content:flex-end;gap:4px;min-width:max-content}
-.track-actions .icon{width:34px;height:34px;min-width:34px;min-height:34px;flex:0 0 34px}
+.track-actions .icon{width:32px;height:32px;min-width:32px;min-height:32px;flex:0 0 32px}
 .card-play{width:44px;height:44px;min-width:44px;min-height:44px;padding:0}
 .quick-tile{align-items:center}
 .quick-tile>b{line-height:1.25}
@@ -453,31 +451,37 @@ button{font-family:inherit;line-height:1.2}
 .profile-btn{min-height:40px;line-height:1;white-space:nowrap}
 .search{min-width:0}
 .search input{display:block;min-width:0}
-.player{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr)}
-.now{min-width:0}
-.now-info{flex:1;min-width:0;max-width:220px}
+.player{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr);gap:14px}
+.now{min-width:0;gap:10px}
+.now img{flex:0 0 55px}
+.now-info{flex:1;min-width:0;max-width:250px}
 .center-player{min-width:0;width:100%}
-.controls{justify-content:center}
+.controls{justify-content:center;gap:12px}
 .progress{min-width:0}
-.progress input{min-width:0}
+.progress input{min-width:0;flex:1}
 .player-right{min-width:0;gap:6px}
 .player-right .icon{width:32px;height:32px;min-width:32px;min-height:32px;flex:0 0 32px}
+.player-right input{width:clamp(55px,7vw,90px);min-width:45px}
 @media(max-width:1050px) and (min-width:851px){
  .app{grid-template-columns:220px minmax(0,1fr)}
  .content{padding-left:20px;padding-right:20px}
- .player{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,.9fr);gap:8px;padding-left:12px;padding-right:12px}
+ .player{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,.9fr);gap:8px;padding-left:12px;padding-right:12px}
+ .now{gap:7px}
+ .now img{width:48px;height:48px;flex-basis:48px}
+ .now-info{max-width:180px}
+ .controls{gap:6px}
  .player-right{gap:3px}
- .player-right input{width:66px}
- .player-right .icon{width:29px;height:29px;min-width:29px;min-height:29px;flex-basis:29px}
+ .player-right input{width:55px}
+ .player-right .icon{width:28px;height:28px;min-width:28px;min-height:28px;flex-basis:28px}
 }
 @media(max-width:850px){
  .row{align-items:stretch}
  .row>.field{flex:1 1 100%;min-width:0}
  .row>.btn,.row>.btn2,.row>.danger{align-self:center}
- .section-head{align-items:flex-start}
- .section-head>button{min-height:34px;padding:6px 10px;font-size:12px}
+ .section-head{align-items:flex-start;gap:8px}
+ .section-head>button{min-height:34px;padding:0 11px;font-size:12px}
  .track-actions{gap:2px}
- .track-actions .icon{width:30px;height:30px;min-width:30px;min-height:30px;flex-basis:30px}
+ .track-actions .icon{width:29px;height:29px;min-width:29px;min-height:29px;flex-basis:29px}
  .player{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
  .now{gap:7px}
  .now-info{flex:1;min-width:0;max-width:none}
@@ -515,7 +519,6 @@ button{font-family:inherit;line-height:1.2}
  .now .icon{display:none}
  .controls .icon{width:23px;height:24px;min-width:23px;min-height:24px;flex-basis:23px}
 }
-
 </style>
 </head>
 <body>
