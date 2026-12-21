@@ -533,6 +533,106 @@ button .svg-ico{display:block;flex:0 0 auto;pointer-events:none}
 .mobile-nav button{line-height:1}
 .mobile-nav button span{align-items:center;justify-content:center}
 
+/* Spotidy visual polish: motion, spacing and a precise player layout */
+:root{--ui-ease:cubic-bezier(.2,.75,.25,1)}
+html{scroll-behavior:smooth}
+button{-webkit-tap-highlight-color:transparent;transition:transform .18s var(--ui-ease),background .18s var(--ui-ease),color .18s var(--ui-ease),border-color .18s var(--ui-ease),box-shadow .18s var(--ui-ease)}
+button:not(:disabled):active{transform:scale(.96)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+.main{background:radial-gradient(ellipse at 50% -18%,rgba(53,105,68,.22),transparent 42%),linear-gradient(180deg,#202520 0,#171917 250px,#121212 470px)}
+.side-top,.side-library{border:1px solid rgba(255,255,255,.035);box-shadow:0 10px 28px rgba(0,0,0,.12)}
+.nav{position:relative;overflow:hidden;transition:color .18s ease,background .18s ease,padding-left .18s ease}
+.nav:before{content:"";position:absolute;left:0;top:24%;bottom:24%;width:3px;border-radius:0 4px 4px 0;background:var(--green);transform:scaleY(0);transition:transform .2s var(--ui-ease)}
+.nav.active{background:linear-gradient(90deg,rgba(30,215,96,.12),rgba(255,255,255,.035));color:#fff}
+.nav.active:before{transform:scaleY(1)}
+.nav:hover{padding-left:16px}
+.nav .svg-ico{transition:transform .2s var(--ui-ease),color .2s ease}
+.nav:hover .svg-ico{transform:translateY(-1px) scale(1.06);color:var(--green)}
+.sidebar-more summary span{display:inline-block;transition:transform .22s var(--ui-ease)}
+.card{border:1px solid transparent;transition:background .22s var(--ui-ease),transform .22s var(--ui-ease),border-color .22s ease,box-shadow .22s ease}
+.card:hover{border-color:rgba(255,255,255,.07);box-shadow:0 14px 30px rgba(0,0,0,.22);transform:translateY(-4px)}
+.cover{isolation:isolate}
+.cover img,.track img,.now img{transition:transform .3s var(--ui-ease),filter .3s ease}
+.card:hover .cover img{transform:scale(1.055)}
+.track{transition:background .16s ease,transform .16s var(--ui-ease)}
+.track:hover{transform:translateX(2px)}
+.track-info b{transition:color .16s ease}
+.track:hover .track-info b{color:var(--green)}
+.icon{transition:color .16s ease,background .16s ease,transform .16s var(--ui-ease)}
+.icon:hover{background:rgba(255,255,255,.09);transform:scale(1.08)}
+.icon.liked{color:var(--green)}
+#content>*{animation:spotidyPageIn .32s var(--ui-ease) both}
+#content>.section-head{animation-delay:.025s}
+#content>.cards,#content>.tracks,#content>.panel{animation-delay:.055s}
+@keyframes spotidyPageIn{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+/* Fixed player order: shuffle / previous / play-pause / next / repeat */
+.player{position:relative;grid-template-columns:minmax(0,1fr) minmax(270px,1.25fr) minmax(0,1fr);gap:clamp(10px,1.5vw,24px);background:linear-gradient(180deg,#151515,#080808);border-top:1px solid rgba(255,255,255,.1);box-shadow:0 -10px 32px rgba(0,0,0,.18)}
+.now{min-width:0}
+.now img{border-radius:6px;box-shadow:0 3px 12px rgba(0,0,0,.28)}
+.now img:hover{transform:scale(1.045)}
+.now-info{flex:1;max-width:260px}
+.now-info b{font-size:13px;font-weight:600}
+.now-info small{font-size:11px}
+.center-player{width:100%;min-width:0;gap:8px}
+.controls{display:flex;align-items:center;justify-content:center;gap:clamp(7px,1.05vw,16px);width:100%;min-height:42px}
+.controls button{position:relative;display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;padding:0;border-radius:50%}
+.controls .icon{color:#b3b3b3;background:transparent}
+.controls .icon .svg-ico{width:17px;height:17px;stroke-width:1.9}
+.controls .icon:hover{color:#fff;background:rgba(255,255,255,.09)}
+.controls .icon.liked{color:var(--green)}
+.controls .play{flex-basis:38px;width:38px;height:38px;border-radius:50%;background:#fff;color:#111;box-shadow:0 3px 12px rgba(0,0,0,.24)}
+.controls .play .svg-ico{width:17px;height:17px;stroke-width:2.5}
+.controls .play:hover{background:var(--green);color:#061109;transform:scale(1.08)}
+.controls button[title]:after{content:attr(title);position:absolute;left:50%;bottom:calc(100% + 9px);transform:translate(-50%,4px);opacity:0;pointer-events:none;white-space:nowrap;padding:6px 9px;border-radius:5px;background:#282828;color:#fff;font:11px Arial,sans-serif;box-shadow:0 5px 16px #0008;transition:opacity .15s ease,transform .15s ease;z-index:30}
+.controls button[title]:hover:after{opacity:1;transform:translate(-50%,0)}
+.progress{gap:9px;max-width:640px;color:#a7a7a7}
+.progress input,.player-right input{appearance:none;-webkit-appearance:none;height:4px;border-radius:20px;background:#555;cursor:pointer}
+.progress input::-webkit-slider-thumb,.player-right input::-webkit-slider-thumb{appearance:none;width:11px;height:11px;border-radius:50%;background:#fff;box-shadow:0 1px 5px #0008;opacity:0;transition:opacity .15s ease}
+.progress:hover input::-webkit-slider-thumb,.player-right:hover input::-webkit-slider-thumb{opacity:1}
+.progress input::-moz-range-thumb,.player-right input::-moz-range-thumb{width:11px;height:11px;border:0;border-radius:50%;background:#fff;opacity:0}
+.progress:hover input::-moz-range-thumb,.player-right:hover input::-moz-range-thumb{opacity:1}
+.player-right{gap:7px}
+.player-right .icon{width:34px;height:34px;min-width:34px;min-height:34px;border-radius:7px}
+.player-right input{height:4px}
+.mobile-nav button{transition:color .18s ease,transform .18s var(--ui-ease)}
+.mobile-nav button.active{color:var(--green);transform:translateY(-1px)}
+.mobile-nav button.active:after{content:"";position:absolute;bottom:1px;width:18px;height:2px;border-radius:3px;background:var(--green)}
+.mobile-nav button{position:relative}
+.toast{animation:toastEnter .22s var(--ui-ease) both;box-shadow:0 10px 35px rgba(0,0,0,.35)}
+@keyframes toastEnter{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+.modal{animation:modalEnter .22s var(--ui-ease) both;box-shadow:0 24px 80px rgba(0,0,0,.5)}
+@keyframes modalEnter{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:850px){
+ .player{grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);gap:7px;padding:6px 12px}
+ .center-player{gap:4px}
+ .controls{gap:clamp(2px,1vw,7px);min-height:36px}
+ .controls button,.controls .play{flex:0 0 clamp(25px,7vw,34px);width:clamp(25px,7vw,34px);height:clamp(25px,7vw,34px)}
+ .controls .icon .svg-ico,.controls .play .svg-ico{width:15px;height:15px}
+ .progress{gap:5px}
+ .progress span{font-size:9px}
+ .now-info{max-width:none}
+ .now .icon{width:28px;height:28px;min-width:28px;min-height:28px}
+}
+@media(max-width:500px){
+ .player{grid-template-columns:minmax(0,.78fr) minmax(0,1.22fr);gap:5px;padding:5px 8px}
+ .now{gap:6px}
+ .now img{width:38px;height:38px;flex:0 0 38px}
+ .now-info b{font-size:10px}
+ .now-info small{font-size:9px}
+ .now .icon{width:25px;height:25px;min-width:25px;min-height:25px}
+ .controls{gap:2px;min-height:32px}
+ .controls button,.controls .play{flex-basis:clamp(22px,6.6vw,29px);width:clamp(22px,6.6vw,29px);height:clamp(22px,6.6vw,29px)}
+ .controls .icon .svg-ico,.controls .play .svg-ico{width:13px;height:13px}
+ .progress{gap:4px}
+ .progress span{font-size:8px}
+}
+@media(max-width:360px){
+ .player{grid-template-columns:minmax(0,.72fr) minmax(0,1.28fr)}
+ .now .icon{display:none}
+ .controls{gap:1px}
+ .controls button,.controls .play{flex-basis:22px;width:22px;height:22px}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>
 </head>
 <body>
@@ -623,11 +723,12 @@ button .svg-ico{display:block;flex:0 0 auto;pointer-events:none}
   </div>
   <div class="center-player">
    <div class="controls">
-    <button class="icon" id="shuffleBtn" onclick="toggleShuffle()" title="Перемешать">⤨</button>
-    <button class="icon" onclick="previous()" title="Предыдущий">⏮</button>
-    <button class="play" id="playBtn" onclick="togglePlay()">▶</button>
-    <button class="icon" onclick="next()" title="Следующий">⏭</button>
-    <button class="icon" id="repeatBtn" onclick="toggleRepeat()" title="Повтор">↻</button>
+    
+    <button class="icon" id="shuffleBtn" data-player-control="shuffle" onclick="toggleShuffle()" title="Перемешать" aria-label="Перемешать">⤨</button>
+    <button class="icon" data-player-control="previous" onclick="previous()" title="Предыдущий трек" aria-label="Предыдущий трек">⏮</button>
+    <button class="play" id="playBtn" data-player-control="play" onclick="togglePlay()" title="Воспроизвести или поставить на паузу" aria-label="Воспроизвести или поставить на паузу">▶</button>
+    <button class="icon" data-player-control="next" onclick="next()" title="Следующий трек" aria-label="Следующий трек">⏭</button>
+    <button class="icon" id="repeatBtn" data-player-control="repeat" onclick="toggleRepeat()" title="Повтор" aria-label="Повтор">↻</button>
    </div>
    <div class="progress"><span id="elapsed">0:00</span><input id="seek" type="range" min="0" max="1000" value="0" oninput="seek(this.value)"><span id="duration">0:00</span></div>
   </div>
@@ -693,13 +794,11 @@ function applyIcons(){
  document.querySelectorAll('.lib-icon,.feature-icon').forEach(el=>{if(el.querySelector('svg'))return;let k=map[el.textContent.trim()];if(k)el.innerHTML=svgIcon(k)});
  document.querySelectorAll('.mobile-nav button').forEach((el,i)=>{let names=['home','search','catalog','library','heart','user'];let span=el.querySelector('span');if(span)span.innerHTML=svgIcon(names[i])});
  let circles=document.querySelectorAll('.topbar .circle');if(circles[0])circles[0].innerHTML=svgIcon('back');if(circles[1])circles[1].innerHTML=svgIcon('forward');
- const ids={shuffleBtn:'shuffle',repeatBtn:'repeat'};
- Object.entries(ids).forEach(([id,n])=>{let el=$(id);if(el)el.innerHTML=svgIcon(n)});
- const controls=document.querySelectorAll('.controls .icon');
- if(controls[0])controls[0].innerHTML=svgIcon('shuffle');
- if(controls[1])controls[1].innerHTML=svgIcon('prev');
- if(controls[3])controls[3].innerHTML=svgIcon('next');
- if(controls[4])controls[4].innerHTML=svgIcon('repeat');
+ const controlIcons={shuffle:'shuffle',previous:'prev',play:audio.paused?'play':'pause',next:'next',repeat:'repeat'};
+  Object.entries(controlIcons).forEach(([control,name])=>{
+   const el=document.querySelector('[data-player-control="'+control+'"]');
+   if(el)el.innerHTML=svgIcon(name);
+  });
  const right=document.querySelectorAll('.player-right .icon');
  if(right[0])right[0].innerHTML=svgIcon('queue');if(right[1])right[1].innerHTML=svgIcon('volume');if(right[2])right[2].innerHTML=svgIcon('sleep');if(right[3])right[3].innerHTML=svgIcon('lyrics');
  $('pLike').innerHTML=svgIcon('heart');
@@ -1386,7 +1485,11 @@ async function loadTrack(id){
  audio.play().then(updatePlay).catch(()=>toast("Не удалось начать воспроизведение. Проверь подключение."));
 }
 
-function updatePlay(){$("playBtn").innerHTML=svgIcon(audio.paused?"play":"pause");$("playerEq")?.classList.toggle("playing",!audio.paused)}
+function updatePlay(){
+ const playing=!audio.paused,button=$("playBtn");
+ if(button){button.innerHTML=svgIcon(playing?"pause":"play");button.title=playing?"Пауза":"Воспроизвести";button.setAttribute("aria-label",button.title)}
+ $("playerEq")?.classList.toggle("playing",playing);
+}
 function togglePlay(){
  if(!current)return toast("Сначала выбери трек");
  if(audio.paused)audio.play().catch(()=>toast("Не удалось воспроизвести файл"));else audio.pause();
