@@ -187,6 +187,26 @@ button{transition:background .16s ease,color .16s ease,transform .16s ease,borde
 @media(max-width:850px){.player-eq{display:none}.wrapped-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.wrapped-hero{min-height:190px;padding:22px}.wrapped-disc{width:110px;height:110px;flex-basis:110px;font-size:46px}}
 @media(max-width:500px){.wrapped-hero{padding:18px}.wrapped-disc{width:78px;height:78px;flex-basis:78px;font-size:34px}.wrapped-rank{grid-template-columns:25px 1fr auto}.wrapped-rank>strong{font-size:11px}}
 
+/* Spotidy social & discovery update */
+.feature-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+.feature-card{background:#ffffff0b;border:1px solid #ffffff12;border-radius:12px;padding:18px;min-width:0}
+.feature-card h3{margin:8px 0}.feature-card p{color:var(--muted);line-height:1.5}
+.feature-icon{width:42px;height:42px;border-radius:12px;background:#1ed76020;color:var(--green);display:grid;place-items:center;font-size:22px}
+.friend-row,.chat-row{display:flex;align-items:center;gap:12px;padding:12px;border-bottom:1px solid #ffffff12}
+.friend-row:last-child,.chat-row:last-child{border:0}
+.friend-avatar{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:#294b35;color:#1ed760;font-weight:bold;flex:0 0 42px}
+.karaoke{background:linear-gradient(160deg,#262044,#171323);border:1px solid #55427d;border-radius:14px;padding:24px;text-align:center;min-height:230px}
+.karaoke-line{font-size:clamp(18px,3vw,27px);line-height:1.5;color:#8e8a9e;padding:5px}
+.karaoke-line.active{color:#fff;font-weight:bold;text-shadow:0 0 20px #a88aff;transform:scale(1.02)}
+.karaoke-controls{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:16px}
+.pill-tag{display:inline-block;background:#ffffff12;border-radius:20px;padding:6px 10px;color:#ddd;font-size:12px;margin:3px}
+.store-item{display:flex;align-items:center;gap:14px;background:#ffffff0b;border:1px solid #ffffff12;border-radius:10px;padding:14px}
+.store-swatch{width:48px;height:48px;border-radius:10px;flex:0 0 48px}
+.activity-item{padding:12px;border-bottom:1px solid #ffffff12;color:#ddd}
+.activity-item small{display:block;color:var(--muted);margin-top:5px}
+@media(max-width:850px){.feature-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:500px){.feature-grid{grid-template-columns:1fr}.karaoke{padding:16px}}
+
 </style>
 </head>
 <body>
@@ -224,6 +244,13 @@ button{transition:background .16s ease,color .16s ease,transform .16s ease,borde
     <button class="nav" onclick="go('favorites')"><span class="ico">♥</span>Любимые треки</button>
     <button class="nav" onclick="go('history')"><span class="ico">◷</span>История</button>
     <button class="nav" onclick="go('wrapped')"><span class="ico">▥</span>Твоя статистика</button>
+    <button class="nav" onclick="go('dj')"><span class="ico">♫</span>AI DJ</button>
+    <button class="nav" onclick="go('radio')"><span class="ico">◉</span>Spotidy Radio</button>
+    <button class="nav" onclick="go('friends')"><span class="ico">♧</span>Друзья</button>
+    <button class="nav" onclick="go('messages')"><span class="ico">✉</span>Сообщения</button>
+    <button class="nav" onclick="go('party')"><span class="ico">◉</span>Listening Party</button>
+    <button class="nav" onclick="go('store')"><span class="ico">✦</span>Магазин</button>
+    <button class="nav" onclick="go('connect')"><span class="ico">▣</span>Connect</button>
     <button class="nav" onclick="go('upload')"><span class="ico">↑</span>Загрузить музыку</button>
     <button class="nav" onclick="go('profile')"><span class="ico">◉</span>Профиль</button>
     <button class="nav" onclick="go('premium')"><span class="ico">✦</span>Premium</button>
@@ -534,9 +561,32 @@ async function render(p,arg){
   c.innerHTML=`<h1>Настройки</h1><div class="panel"><h2>Воспроизведение</h2><div class="field"><label>Скорость воспроизведения</label><select onchange="audio.playbackRate=Number(this.value)"><option value="0.5">0.5x</option><option value="0.75">0.75x</option><option value="1" selected>1x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="2">2x</option></select></div><button class="btn2" onclick="toggleMute()">Включить / выключить звук</button></div>
    <div class="panel"><h2>Данные</h2><p class="sub">Музыка, обложки, аккаунты и плейлисты хранятся в этом браузере. Экспорт сохранит резервную копию библиотеки.</p><button class="btn" onclick="exportData()">Экспорт библиотеки</button><label class="file">Импорт библиотеки<input type="file" accept="application/json" onchange="importData(this.files[0])"></label></div>
    <div class="panel"><h2>О приложении</h2><p class="sub">Spotidy Local v4 · Локальный музыкальный сервис.</p></div>`;
- }else if(p==="lyrics"){
+ }else if(p==="dj"){
+  let seed=current||mine[0],genre=seed?.genre||"";
+  let picks=ts.filter(t=>!seed||t.id!==seed.id).filter(t=>!genre||t.genre===genre).slice(0,12);
+  if(picks.length<3)picks=ts.filter(t=>t.id!==seed?.id).slice(0,12);
+  c.innerHTML=`<div class="hero"><div><p class="eyebrow">SPOTIDY AI DJ</p><h1>Твой личный DJ</h1><p>Подбирает музыку из твоей локальной коллекции по жанру и истории прослушивания.</p><button class="btn" onclick="playSmartMix()">▶ Запустить микс</button></div><div class="hero-art">♫</div></div><div class="section-head"><h2>Подобрано для тебя</h2><span class="sub">${genre?esc(genre):"Твоя библиотека"}</span></div><div class="cards">${picks.map(t=>card(t)).join("")||empty("Пока мало музыки","Добавь несколько треков, чтобы DJ мог подобрать микс.")}</div><p class="sub">Это локальный музыкальный подбор, а не облачная генеративная модель.</p>`;
+ }else if(p==="radio"){
+  let genres=[...new Set(ts.map(t=>t.genre).filter(Boolean))];
+  c.innerHTML=`<h1>Spotidy Radio</h1><p class="sub">Создай радиостанцию на основе жанра и слушай случайную последовательность треков из своей библиотеки.</p><div class="feature-grid">${(genres.length?genres:["Все жанры"]).map(g=>`<div class="feature-card"><div class="feature-icon">◉</div><h3>${esc(g)}</h3><p>Радио из твоей коллекции</p><button class="btn" onclick="startRadio('${esc(g).replace(/'/g,"&#39;")}')">Слушать радио</button></div>`).join("")}</div>`;
+ }else if(p==="friends"){
+  let friends=getSocial("friends",[]);
+  c.innerHTML=`<h1>Друзья</h1><p class="sub">Локальный список друзей на этом устройстве. Для настоящих подписок между пользователями потребуется сервер.</p><div class="panel"><div class="row"><div class="field"><label>Имя друга</label><input id="friendName" placeholder="Например, Alex"></div><button class="btn" style="align-self:end;margin-bottom:13px" onclick="addFriend()">Добавить</button></div></div><div class="section-head"><h2>Твои друзья</h2></div>${friends.map((f,i)=>`<div class="friend-row"><div class="friend-avatar">${esc((f.name||"?")[0].toUpperCase())}</div><div style="flex:1"><b>${esc(f.name)}</b><small class="sub" style="display:block">Профиль Spotidy</small></div><button class="btn2" onclick="openFriendChat(${i})">Написать</button><button class="icon" onclick="removeFriend(${i})" title="Удалить">×</button></div>`).join("")||empty("Пока нет друзей","Добавь имя друга, чтобы создать локальную карточку.")}<div class="section-head"><h2>Музыкальная активность</h2></div><div class="activity-item">🎧 ${esc(user.username)} слушает Spotidy<small>Твоя активность видна только в этом браузере.</small></div>`;
+ }else if(p==="messages"){
+  let chats=getSocial("chats",{}),names=Object.keys(chats);
+  c.innerHTML=`<h1>Сообщения</h1><p class="sub">Демо-чат хранится локально в этом браузере и не отправляет сообщения другим людям.</p><div class="panel"><div class="field"><label>Собеседник</label><input id="chatName" placeholder="Имя пользователя"></div><div class="field"><label>Сообщение</label><input id="chatText" placeholder="Напиши сообщение..."></div><button class="btn" onclick="sendLocalMessage()">Отправить</button></div>${names.map(n=>`<div class="chat-row"><div class="friend-avatar">${esc(n[0]?.toUpperCase()||"?")}</div><div style="flex:1"><b>${esc(n)}</b><small class="sub" style="display:block">${(chats[n]||[]).length} сообщений</small></div><button class="btn2" onclick="showLocalChat('${esc(n).replace(/'/g,"&#39;")}')">Открыть</button></div>`).join("")||empty("Нет сообщений","Создай первое локальное сообщение.")}`;
+ }else if(p==="party"){
+  let room=getSocial("party",null);
+  c.innerHTML=`<div class="hero"><div><p class="eyebrow">LISTENING PARTY</p><h1>Слушаем вместе</h1><p>Создай демонстрационную комнату для совместного прослушивания.</p><button class="btn" onclick="createParty()">Создать комнату</button></div><div class="hero-art">♫</div></div>${room?`<div class="panel"><h2>Комната активна</h2><p class="sub">Код комнаты: <b>${esc(room.code)}</b></p><p class="sub">Сейчас играет: ${esc(current?.title||"ожидание трека")}</p><button class="btn2" onclick="copyPartyCode()">Скопировать код</button><button class="danger" onclick="leaveParty()">Закрыть комнату</button></div>`:""}<p class="sub">Пока комната работает как локальный прототип. Реальная синхронизация участников требует серверной части.</p>`;
+ }else if(p==="store"){
+  let owned=getSocial("owned",["green"]);
+  let themes=[{id:"green",name:"Spotify Green",color:"#1ed760",price:"Бесплатно"},{id:"purple",name:"Purple Night",color:"#9b7bff",price:"Демо Premium"},{id:"blue",name:"Ocean Blue",color:"#4da3ff",price:"Демо Premium"},{id:"red",name:"Cherry Red",color:"#ff647c",price:"Демо Premium"}];
+  c.innerHTML=`<h1>Spotidy Store</h1><p class="sub">Темы, оформление профиля и цифровые украшения. Покупки демонстрационные, без оплаты.</p><div class="feature-grid">${themes.map(t=>`<div class="store-item"><div class="store-swatch" style="background:${t.color}"></div><div style="flex:1"><b>${t.name}</b><small class="sub" style="display:block">${t.price}</small></div><button class="btn2" onclick="buyTheme('${t.id}')">${owned.includes(t.id)?"Применить":"Открыть"}</button></div>`).join("")}</div><div class="panel"><h2>Украшения профиля</h2><p class="sub">Выбери рамку для аватара.</p><button class="btn2" onclick="setFrame('none')">Без рамки</button><button class="btn2" onclick="setFrame('green')">Зелёная</button><button class="btn2" onclick="setFrame('gold')">Золотая</button><button class="btn2" onclick="setFrame('purple')">Фиолетовая</button></div>`;
+ }else if(p==="connect"){
+  c.innerHTML=`<h1>Spotidy Connect</h1><p class="sub">Выбор устройства воспроизведения в этой версии — демонстрационный интерфейс. Звук по-прежнему играет в текущем браузере.</p><div class="panel"><h2>Текущее устройство</h2><div class="friend-row"><div class="feature-icon">▣</div><div style="flex:1"><b>Этот браузер</b><small class="sub" style="display:block">Активное устройство</small></div><badge class="badge">Подключено</badge></div><div class="friend-row"><div class="feature-icon">▣</div><div style="flex:1"><b>Другие устройства</b><small class="sub" style="display:block">Появятся после подключения серверной синхронизации</small></div><span class="pill-tag">Недоступно</span></div></div><button class="btn2" onclick="toast('Сейчас используется этот браузер')">Обновить устройства</button>`;
+  }else if(p==="lyrics"){
   let t=current;if(!t)return c.innerHTML=empty("Нет активного трека","Сначала включи музыку.");
-  c.innerHTML=`<h1>Текст песни</h1><h2>${esc(t.title)}</h2><p class="sub">${esc(t.artist)}</p><div class="panel" style="white-space:pre-wrap;line-height:1.8">${esc(t.lyrics||"Для этого трека текст не добавлен.")}</div>`;
+  c.innerHTML=`<h1>Текст песни</h1><h2>${esc(t.title)}</h2><p class="sub">${esc(t.artist)}</p><button class="btn" onclick="openKaraoke()">🎤 Открыть караоке</button><div class="panel" style="white-space:pre-wrap;line-height:1.8">${esc(t.lyrics||"Для этого трека текст не добавлен.")}</div>`;
  }
 }
 async function uploadTrack(){
@@ -716,6 +766,44 @@ async function importData(file){
   await go("playlists");
  }catch(e){toast("Не удалось импортировать файл")}
 }
+
+/* Local discovery, social demo and karaoke helpers */
+function getSocial(key,fallback){try{return JSON.parse(localStorage.getItem("spotidy_"+user.id+"_"+key))??fallback}catch(e){return fallback}}
+function setSocial(key,value){localStorage.setItem("spotidy_"+user.id+"_"+key,JSON.stringify(value))}
+async function playSmartMix(){
+ let ts=await tracks();if(!ts.length)return toast("Сначала загрузи музыку");
+ let seed=current||ts[0],same=ts.filter(t=>t.genre&&t.genre===seed.genre),mix=[seed,...same.filter(t=>t.id!==seed.id)];
+ if(mix.length<3)mix=ts.slice().sort(()=>Math.random()-.5);
+ await playIds(mix.map(t=>t.id));toast("AI DJ запустил персональный микс");
+}
+async function startRadio(genre){
+ let ts=await tracks(),list=genre==="Все жанры"?ts:ts.filter(t=>t.genre===genre);
+ list=list.slice().sort(()=>Math.random()-.5);
+ if(!list.length)return toast("В этом жанре пока нет треков");
+ await playIds(list.map(t=>t.id));toast("Spotidy Radio запущено");
+}
+function addFriend(){let n=$("friendName")?.value.trim();if(!n)return toast("Введи имя друга");let a=getSocial("friends",[]);if(a.some(x=>x.name.toLowerCase()===n.toLowerCase()))return toast("Такой друг уже добавлен");a.push({name:n});setSocial("friends",a);go("friends")}
+function removeFriend(i){let a=getSocial("friends",[]);a.splice(i,1);setSocial("friends",a);go("friends")}
+function openFriendChat(i){let a=getSocial("friends",[]);let f=a[i];if(f){$("chatName")&&($("chatName").value=f.name);go("messages")}}
+function sendLocalMessage(){let n=$("chatName")?.value.trim(),v=$("chatText")?.value.trim();if(!n||!v)return toast("Заполни имя и сообщение");let c=getSocial("chats",{});c[n]=c[n]||[];c[n].push({text:v,from:user.username,at:Date.now()});setSocial("chats",c);go("messages");toast("Сообщение сохранено локально")}
+function showLocalChat(name){let c=getSocial("chats",{}),items=c[name]||[];showModal("<h2>"+esc(name)+"</h2>"+items.map(x=>'<div class="panel"><b>'+esc(x.from)+'</b><p>'+esc(x.text)+'</p><small class="sub">'+new Date(x.at).toLocaleString()+'</small></div>').join("")||empty("Нет сообщений","")+'<button class="btn2" onclick="closeModal()">Закрыть</button>')}
+function createParty(){let code=Math.random().toString(36).slice(2,8).toUpperCase();setSocial("party",{code,created:Date.now()});go("party");toast("Демо-комната создана")}
+function copyPartyCode(){let r=getSocial("party",null);if(r)navigator.clipboard?.writeText(r.code).then(()=>toast("Код скопирован")).catch(()=>toast("Код комнаты: "+r.code))}
+function leaveParty(){setSocial("party",null);go("party")}
+function buyTheme(id){let owned=getSocial("owned",["green"]);if(!owned.includes(id)){if(id!=="green"&&!user.premium)return toast("Для этой темы нужен Premium");owned.push(id);setSocial("owned",owned)}let colors={green:"#1ed760",purple:"#9b7bff",blue:"#4da3ff",red:"#ff647c"};document.documentElement.style.setProperty("--green",colors[id]||colors.green);setSocial("theme",id);toast("Тема применена")}
+function setFrame(frame){setSocial("frame",frame);let a=$("topAvatar");if(a)a.style.boxShadow=frame==="none"?"none":"0 0 0 3px "+({green:"#1ed760",gold:"#f3cc68",purple:"#9b7bff"}[frame]||"#1ed760");toast("Оформление профиля обновлено")}
+function karaokeLines(text){return (text||"").split("\n").map(x=>x.trim()).filter(Boolean)}
+function openKaraoke(){
+ if(!current)return toast("Сначала включи трек");
+ let lines=karaokeLines(current.lyrics);
+ if(!lines.length)return toast("Добавь текст песни в карточке трека");
+ showModal('<h2>Караоке · '+esc(current.title)+'</h2><div class="karaoke" id="karaokeBox">'+lines.map((x,i)=>'<div class="karaoke-line" data-line="'+i+'">'+esc(x)+'</div>').join("")+'</div><div class="karaoke-controls"><button class="btn2" onclick="karaokeStep(-1)">← Назад</button><button class="btn" onclick="karaokeToggle()">▶ Автопрокрутка</button><button class="btn2" onclick="karaokeStep(1)">Далее →</button></div><p class="sub">Для точной синхронизации добавляй временные метки в формате [00:12] перед строками текста.</p>');
+ window.karaokeIndex=0;highlightKaraoke();
+}
+function highlightKaraoke(){document.querySelectorAll(".karaoke-line").forEach((el,i)=>{el.classList.toggle("active",i===window.karaokeIndex);if(i===window.karaokeIndex)el.scrollIntoView({block:"nearest",behavior:"smooth"})})}
+function karaokeStep(n){let lines=document.querySelectorAll(".karaoke-line");window.karaokeIndex=Math.max(0,Math.min(lines.length-1,(window.karaokeIndex||0)+n));highlightKaraoke()}
+function karaokeToggle(){if(window.karaokeTimer){clearInterval(window.karaokeTimer);window.karaokeTimer=null;return}window.karaokeTimer=setInterval(()=>{let lines=document.querySelectorAll(".karaoke-line");if(!lines.length){clearInterval(window.karaokeTimer);return}if(window.karaokeIndex>=lines.length-1){clearInterval(window.karaokeTimer);window.karaokeTimer=null;return}karaokeStep(1)},Math.max(1800,(current?.duration||120)*1000/Math.max(1,document.querySelectorAll(".karaoke-line").length)))}
+
 applyIcons();
 init();
 </script>
