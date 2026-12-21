@@ -866,10 +866,10 @@ async function syncLocalUser(remote){
  let users=await all("users");
  let local=users.find(x=>x.cloudId===remote.id)||users.find(x=>x.username.toLowerCase()===remote.username.toLowerCase());
  if(!local){
-  local={username:remote.username,role:remote.role==="owner"?"admin":"user",premium:!!remote.premium,avatar:remote.avatar||null,banner:remote.banner||null,bio:remote.bio||"",artistName:remote.artist_name||"",artistBio:remote.artist_bio||"",favorites:[],blocked:false,created:remote.created||Date.now(),cloudId:remote.id};
+  local={username:remote.username,role:remote.role==="owner"?"admin":"user",premium:!!remote.premium,demoPremium:false,avatar:remote.avatar||null,banner:remote.banner||null,bio:remote.bio||"",artistName:remote.artist_name||"",artistBio:remote.artist_bio||"",favorites:[],blocked:false,created:remote.created||Date.now(),cloudId:remote.id};
   local.id=await add("users",local);
  }else{
-  local.username=remote.username;local.role=remote.role==="owner"?"admin":"user";local.premium=!!remote.premium;local.cloudId=remote.id;
+  local.username=remote.username;local.role=remote.role==="owner"?"admin":"user";local.premium=!!remote.premium||!!local.demoPremium;local.cloudId=remote.id;
   local.bio=remote.bio??local.bio??"";local.avatar=remote.avatar||local.avatar||null;local.banner=remote.banner||local.banner||null;
   local.artistName=remote.artist_name??local.artistName??"";local.artistBio=remote.artist_bio??local.artistBio??"";
   await put("users",local);
@@ -1190,7 +1190,7 @@ async function saveArtist(){
  }catch(e){toast("Не удалось сохранить исполнителя: "+e.message)}
 }
 
-async function activatePremium(){user.premium=true;await put("users",user);await refreshUser();await go("premium");toast("Premium активирован в демо!")}
+async function activatePremium(){user.demoPremium=true;user.premium=true;await put("users",user);await go("premium");toast("Premium включён в демо-режиме — оплата не подключена.")}
 async function createPlaylist(){
  const n=prompt("Название плейлиста:");if(!n?.trim())return;
  try{
