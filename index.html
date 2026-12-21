@@ -519,6 +519,20 @@ button{font-family:inherit;line-height:1.2}
  .now .icon{display:none}
  .controls .icon{width:23px;height:24px;min-width:23px;min-height:24px;flex-basis:23px}
 }
+
+/* Consistent icon placement inside text buttons */
+button{align-items:center;vertical-align:middle}
+button .svg-ico{display:block;flex:0 0 auto;pointer-events:none}
+.button-symbol{width:18px;height:18px;flex:0 0 18px;display:inline-flex;align-items:center;justify-content:center;line-height:0}
+.button-symbol .svg-ico{width:16px;height:16px;stroke-width:2}
+.button-label{display:inline-block;min-width:0;line-height:1.2}
+.btn .button-symbol,.btn2 .button-symbol,.danger .button-symbol{margin-right:8px}
+.btn .button-symbol:last-child,.btn2 .button-symbol:last-child,.danger .button-symbol:last-child{margin-right:0;margin-left:8px}
+.nav .svg-ico,.nav .ico .svg-ico{align-self:center}
+.library-head .ico,.mobile-nav .svg-ico,.controls .svg-ico,.track-actions .svg-ico{align-self:center}
+.mobile-nav button{line-height:1}
+.mobile-nav button span{align-items:center;justify-content:center}
+
 </style>
 </head>
 <body>
@@ -666,7 +680,8 @@ const ICON_PATHS={
  edit:'<path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/>',
  trash:'<path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6M10 11v5m4-5v5"/>',
  close:'<path d="m6 6 12 12M18 6 6 18"/>',
- mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/>'
+ mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/>',
+ refresh:'<path d="M20 7v5h-5"/><path d="M20 12a8 8 0 1 1-2.35-5.65L20 9"/>'
 };
 function svgIcon(name,filled=false){let path=ICON_PATHS[name]||ICON_PATHS.library;return '<svg class="svg-ico" viewBox="0 0 24 24" aria-hidden="true"'+(filled?' style="fill:currentColor;stroke:currentColor"':'')+'>'+path+'</svg>'}
 function applyIcons(){
@@ -688,6 +703,26 @@ function applyIcons(){
  const right=document.querySelectorAll('.player-right .icon');
  if(right[0])right[0].innerHTML=svgIcon('queue');if(right[1])right[1].innerHTML=svgIcon('volume');if(right[2])right[2].innerHTML=svgIcon('sleep');if(right[3])right[3].innerHTML=svgIcon('lyrics');
  $('pLike').innerHTML=svgIcon('heart');
+
+ // Convert leading/trailing text symbols in action buttons into consistently aligned SVG icons.
+ // Existing SVG controls are skipped to avoid double icons or losing their labels.
+ const buttonGlyphs={
+  '▶':'play','＋':'plus','+':'plus','✦':'premium','↻':'refresh','♫':'catalog',
+  '🎤':'mic','←':'back','→':'forward','♡':'heart','♥':'heart','☷':'queue',
+  '▣':'connect','◉':'user','↑':'upload'
+ };
+ document.querySelectorAll('button').forEach(button=>{
+  if(button.querySelector('.svg-ico'))return;
+  const label=button.textContent.trim();
+  if(!label)return;
+  const lead=label.match(/^([▶＋+✦↻♫🎤←→♡♥☷▣◉↑])\\s*(.+)$/u);
+  const trail=label.match(/^(.+?)\\s*([←→])$/u);
+  if(lead&&buttonGlyphs[lead[1]]){
+   button.innerHTML='<span class="button-symbol">'+svgIcon(buttonGlyphs[lead[1]])+'</span><span class="button-label">'+esc(lead[2])+'</span>';
+  }else if(trail&&buttonGlyphs[trail[2]]){
+   button.innerHTML='<span class="button-label">'+esc(trail[1])+'</span><span class="button-symbol">'+svgIcon(buttonGlyphs[trail[2]])+'</span>';
+  }
+ });
 }
 
 const DB="SpotidyV3";
