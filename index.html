@@ -1004,7 +1004,7 @@ async function render(p,arg){
     <div class="field"><label>Обложка трека</label><input id="coverFile" type="file" accept="image/*"></div>
     <div class="cover" id="coverPreview" style="width:140px">♫</div>
     <div class="field"><label>Текст песни (необязательно)</label><textarea id="lyrics" placeholder="Добавь текст своей песни..."></textarea></div>
-    <button class="btn" onclick="uploadTrack()">Добавить трек</button>
+    <button class="btn" id="uploadButton" onclick="uploadTrack()">Добавить трек</button>
    </div>`;
   $("coverFile").onchange=()=>{let f=$("coverFile").files[0];if(f)$("coverPreview").innerHTML=`<img src="${fileURL(f)}">`};
  }else if(p==="profile"){
@@ -1035,11 +1035,14 @@ async function render(p,arg){
   c.innerHTML=`<div class="profile-head" style="margin:0 0 25px"><div class="cover" style="width:140px">${imageHTML(a.avatar)}</div><div><p class="sub">ИСПОЛНИТЕЛЬ</p><h1>${esc(a.artistName||a.username)}</h1><p class="sub">${esc(a.artistBio)}</p></div></div><h2>Музыка</h2><div class="tracks">${list.map((t,i)=>trackHTML(t,i)).join("")||empty("Нет треков","")}</div>`;
  }else if(p==="admin"){
   if(user.role!=="admin")return c.innerHTML=empty("Нет доступа","");
-  let us=await all("users"),allT=await all("tracks");
-  c.innerHTML=`<h1>Админ-панель</h1><p class="sub">Управление Spotidy Local.</p><div class="cards"><div class="panel"><h2>${us.length}</h2>Пользователи</div><div class="panel"><h2>${allT.length}</h2>Треки</div><div class="panel"><h2>${us.filter(x=>x.premium).length}</h2>Premium</div></div>
-   <div class="section-head"><h2>Музыка</h2></div><div class="tracks">${allT.map(t=>`<div class="track"><span>♫</span><div class="track-info"><b>${esc(t.title)}</b><small>${esc(t.artist)} · ${esc(t.status)}</small></div>${t.status==="pending"?`<button class="btn" onclick="approve(${t.id})">Одобрить</button>`:""}<button class="danger" onclick="adminDelete(${t.id})">Удалить</button></div>`).join("")||empty("Нет треков","")}</div>
-   <div class="section-head"><h2>Пользователи</h2></div><div class="tracks">${us.map(u=>`<div class="track"><span class="avatar">${esc(u.username[0])}</span><div class="track-info"><b>${esc(u.username)}</b><small>${esc(u.role)} · ${u.premium?"Premium":"Free"} · ${u.blocked?"Заблокирован":"Активен"}</small></div>${u.id!==user.id?`<button class="btn2" onclick="grantPremium(${u.id})">${u.premium?"Снять Premium":"Выдать Premium"}</button><button class="danger" onclick="blockUser(${u.id})">${u.blocked?"Разблокировать":"Блокировать"}</button>`:"Ты"}</div>`).join("")}</div>
-   <p class="sub">Админ-панель локальная и не защищена от изменения базы через инструменты браузера.</p>`;
+  let overview;
+  try{overview=await apiRequest("/api/admin/overview")}
+  catch(e){return c.innerHTML=empty("Не удалось открыть админ-панель",esc(e.message))}
+  let us=overview.users||[],allT=overview.tracks||[];
+  c.innerHTML=`<h1>Админ-панель</h1><p class="sub">Серверное управление аккаунтами и музыкой Spotidy.</p>
+   <div class="cards"><div class="panel"><h2>${us.length}</h2>Пользователи</div><div class="panel"><h2>${allT.length}</h2>Треки</div><div class="panel"><h2>${us.filter(x=>x.premium).length}</h2>Premium</div></div>
+   <div class="section-head"><h2>Музыка</h2></div><div class="tracks">${allT.map(t=>`<div class="track"><span>♫</span><div class="track-info"><b>${esc(t.title)}</b><small>${esc(t.artist)} · ${esc(t.owner_name)} · ${t.approved?"Опубликован":"Ожидает проверки"}</small></div>${!t.approved?`<button class="btn" onclick="approve(${JSON.stringify(t.id)})">Одобрить</button>`:""}<button class="danger" onclick="adminDelete(${JSON.stringify(t.id)})">Удалить</button></div>`).join("")||empty("Нет треков","")}</div>
+   <div class="section-head"><h2>Пользователи</h2></div><div class="tracks">${us.map(u=>`<div class="track"><span class="avatar">${esc(u.username[0])}</span><div class="track-info"><b>${esc(u.username)}</b><small>${esc(u.role)} · ${u.premium?"Premium":"Free"} · ${u.blocked?"Заблокирован":"Активен"}</small></div>${u.id!==user.cloudId?`<button class="btn2" onclick="grantPremium(${JSON.stringify(u.id)})">${u.premium?"Снять Premium":"Выдать Premium"}</button><button class="danger" onclick="blockUser(${JSON.stringify(u.id)})">${u.blocked?"Разблокировать":"Блокировать"}</button>`:"Ты"}</div>`).join("")}</div>`;
  }else if(p==="albums"){
   let albums=await all("albums");
   c.innerHTML=`<h1>Альбомы</h1><div class="cards">${albums.map(a=>`<div class="card" onclick="go('album',${a.id})"><div class="cover">${imageHTML(a.cover)}</div><b>${esc(a.name)}</b><small>${esc(a.artist)}</small></div>`).join("")||empty("Нет альбомов","Укажи название альбома при добавлении трека.")}</div>`;
@@ -1054,12 +1057,12 @@ async function render(p,arg){
   let genres={};played.forEach(t=>{let g=t.genre||"Без жанра";genres[g]=(genres[g]||0)+1});
   let topGenre=Object.entries(genres).sort((a,b)=>b[1]-a[1])[0];
   let unique=new Set(played.map(t=>t.id)).size;
-  c.innerHTML=`<div class="wrapped-hero"><div><p class="eyebrow">SPOTIDY • YOUR MUSIC RECAP</p><h1>Твоя музыка.<br>Твои моменты.</h1><p>Небольшая статистика твоих прослушиваний в этой сессии.</p></div><div class="wrapped-disc"><span>♫</span></div></div>
+  c.innerHTML=`<div class="wrapped-hero"><div><p class="eyebrow">SPOTIDY • YOUR MUSIC RECAP</p><h1>Твоя музыка.<br>Твои моменты.</h1><p>Небольшая статистика по истории твоего аккаунта.</p></div><div class="wrapped-disc"><span>♫</span></div></div>
    <div class="wrapped-stats">
-    <div class="wrapped-stat"><small>Всего запусков</small><strong>${played.length}</strong><span>в этой сессии</span></div>
+    <div class="wrapped-stat"><small>Всего запусков</small><strong>${played.length}</strong><span>в истории аккаунта</span></div>
     <div class="wrapped-stat"><small>Разных треков</small><strong>${unique}</strong><span>прослушано</span></div>
     <div class="wrapped-stat"><small>Любимые треки</small><strong>${(user.favorites||[]).length}</strong><span>в библиотеке</span></div>
-    <div class="wrapped-stat"><small>Твой жанр</small><strong class="genre-value">${esc(topGenre?.[0]||"—")}</strong><span>по истории сессии</span></div>
+    <div class="wrapped-stat"><small>Твой жанр</small><strong class="genre-value">${esc(topGenre?.[0]||"—")}</strong><span>по истории аккаунта</span></div>
    </div>
    <div class="section-head"><h2>Чаще всего звучал</h2></div>
    <div class="wrapped-ranking">${top.map((x,i)=>`<div class="wrapped-rank"><b>${i+1}</b><span>${esc(x[0])}</span><strong>${x[1]} ${x[1]===1?"раз":"раза"}</strong></div>`).join("")||empty("Пока нет статистики","Включи несколько треков — здесь появятся твои итоги.")}</div>
@@ -1320,10 +1323,32 @@ async function clearHistory(){
  await go("history");
 }
 
-async function approve(id){let t=await get("tracks",id);if(t){t.status="approved";await put("tracks",t)}go("admin")}
-async function adminDelete(id){if(confirm("Удалить трек?")){await del("tracks",id);go("admin")}}
-async function grantPremium(id){let u=await get("users",id);if(u){u.premium=!u.premium;await put("users",u)}go("admin")}
-async function blockUser(id){let u=await get("users",id);if(u){u.blocked=!u.blocked;await put("users",u)}go("admin")}
+async function approve(id){
+ try{await apiRequest("/api/admin/tracks/"+encodeURIComponent(id),{method:"PUT",body:JSON.stringify({approved:true})});toast("Трек опубликован.");await go("admin")}
+ catch(e){toast("Не удалось одобрить трек: "+e.message)}
+}
+async function adminDelete(id){
+ if(!confirm("Удалить трек из Spotidy?"))return;
+ try{await apiRequest("/api/admin/tracks/"+encodeURIComponent(id),{method:"DELETE"});toast("Трек удалён.");await go("admin")}
+ catch(e){toast("Не удалось удалить трек: "+e.message)}
+}
+async function grantPremium(id){
+ try{
+  const data=await apiRequest("/api/admin/overview");
+  const target=(data.users||[]).find(x=>x.id===id);if(!target)return toast("Пользователь не найден");
+  await apiRequest("/api/admin/users/"+encodeURIComponent(id),{method:"PUT",body:JSON.stringify({premium:!target.premium})});
+  toast(target.premium?"Premium отключён.":"Premium выдан.");await go("admin");
+ }catch(e){toast("Не удалось изменить Premium: "+e.message)}
+}
+async function blockUser(id){
+ try{
+  const data=await apiRequest("/api/admin/overview");
+  const target=(data.users||[]).find(x=>x.id===id);if(!target)return toast("Пользователь не найден");
+  await apiRequest("/api/admin/users/"+encodeURIComponent(id),{method:"PUT",body:JSON.stringify({blocked:!target.blocked})});
+  toast(target.blocked?"Пользователь разблокирован.":"Пользователь заблокирован.");await go("admin");
+ }catch(e){toast("Не удалось изменить статус пользователя: "+e.message)}
+}
+
 async function exportData(){
  let data={version:1,tracks:[],playlists:await all("playlists"),albums:[]};
  for(let t of await all("tracks")){
