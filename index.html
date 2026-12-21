@@ -715,8 +715,8 @@ function applyIcons(){
   if(button.querySelector('.svg-ico'))return;
   const label=button.textContent.trim();
   if(!label)return;
-  const lead=label.match(/^([▶＋+✦↻♫🎤←→♡♥☷▣◉↑])\\s*(.+)$/u);
-  const trail=label.match(/^(.+?)\\s*([←→])$/u);
+  const lead=label.match(/^([▶＋+✦↻♫🎤←→♡♥☷▣◉↑])\s*(.+)$/u);
+  const trail=label.match(/^(.+?)\s*([←→])$/u);
   if(lead&&buttonGlyphs[lead[1]]){
    button.innerHTML='<span class="button-symbol">'+svgIcon(buttonGlyphs[lead[1]])+'</span><span class="button-label">'+esc(lead[2])+'</span>';
   }else if(trail&&buttonGlyphs[trail[2]]){
