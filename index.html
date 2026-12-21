@@ -1025,9 +1025,10 @@ async function render(p,arg){
     <div class="field"><label>Обложка трека</label><input id="coverFile" type="file" accept="image/*"></div>
     <div class="cover" id="coverPreview" style="width:140px">♫</div>
     <div class="field"><label>Текст песни (необязательно)</label><textarea id="lyrics" placeholder="Добавь текст своей песни..."></textarea></div>
-    <button class="btn" id="uploadButton" onclick="uploadTrack()">Добавить трек</button>
+    <button type="button" class="btn" id="uploadButton">Добавить трек</button>
    </div>`;
   $("coverFile").onchange=()=>{let f=$("coverFile").files[0];if(f)$("coverPreview").innerHTML=`<img src="${fileURL(f)}">`};
+   $("uploadButton").addEventListener("click",uploadTrack);
  }else if(p==="profile"){
   c.innerHTML=`<h1>Мой профиль</h1><div class="banner" style="${user.banner?`background-image:url('${fileURL(user.banner)}')`:""}"></div>
    <div class="profile-head"><div class="avatar big-avatar">${user.avatar?`<img src="${fileURL(user.avatar)}">`:esc(user.username[0])}</div><div><h1>${esc(user.username)}</h1>${user.premium?'<span class="badge">✦ PREMIUM</span>':'<span class="sub">Пользователь Spotidy</span>'}</div></div>
@@ -1133,6 +1134,9 @@ async function render(p,arg){
 }
 async function uploadTrack(){
  const button=$("uploadButton");
+ if(!user||!localStorage.getItem(TOKEN_KEY))return toast("Сначала войди в аккаунт Spotidy.");
+ if(button?.dataset.uploading==="1")return;
+ if(button){button.dataset.uploading="1";button.disabled=true;}
  const file=$("fileAudio")?.files?.[0];
  const title=$("title")?.value.trim(),artist=$("artist")?.value.trim();
  if(!file)return toast("Сначала выбери аудиофайл");
@@ -1166,7 +1170,7 @@ async function uploadTrack(){
   $("fileAudio").value="";$("coverFile").value="";
   toast("Трек опубликован в общем каталоге Spotidy!");await go("catalog");
  }catch(e){toast("Не удалось загрузить трек: "+e.message)}
- finally{if(audioUrl)URL.revokeObjectURL(audioUrl);if(button){button.disabled=false;button.textContent="Добавить трек"}}
+ finally{if(audioUrl)URL.revokeObjectURL(audioUrl);if(button){button.dataset.uploading="0";button.disabled=false;button.textContent="Добавить трек"}}
 }
 
 async function saveProfile(){
