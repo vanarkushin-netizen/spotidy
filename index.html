@@ -1025,7 +1025,7 @@ async function render(p,arg){
   c.innerHTML=`<h1>♫ ${esc(pl.name)}</h1><p class="sub">${list.length} треков</p><div class="row"><button class="btn" onclick="playPlaylist(${pl.id})">▶ Слушать</button><button class="btn2" onclick="renamePlaylist(${pl.id})">Переименовать</button><button class="danger" onclick="deletePlaylist(${pl.id})">Удалить</button></div><div class="tracks" style="margin-top:20px">${list.map((t,i)=>trackHTML(t,i,true)).join("")||empty("Плейлист пуст","Добавляй песни кнопкой +.")}</div>`;
  }else if(p==="history"){
   let list=history.map(id=>ts.find(t=>t.id===id)).filter(Boolean);
-  c.innerHTML=`<h1>История прослушивания</h1><p class="sub">Недавно воспроизведённые треки в этой сессии.</p><button class="btn2" onclick="clearHistory()">Очистить историю</button><div class="tracks" style="margin-top:15px">${list.map((t,i)=>trackHTML(t,i)).join("")||empty("История пуста","Включи первый трек.")}</div>`;
+  c.innerHTML=`<h1>История прослушивания</h1><p class="sub">История аккаунта синхронизируется между устройствами.</p><button class="btn2" onclick="clearHistory()">Очистить историю</button><div class="tracks" style="margin-top:15px">${list.map((t,i)=>trackHTML(t,i)).join("")||empty("История пуста","Включи первый трек.")}</div>`;
  }else if(p==="artists"){
   let us=(await all("users")).filter(x=>x.artistName);
   c.innerHTML=`<h1>Исполнители</h1><div class="cards">${us.map(a=>`<div class="card" onclick="go('artist',${a.id})"><div class="cover">${imageHTML(a.avatar)}</div><b>${esc(a.artistName)}</b><small>Исполнитель</small></div>`).join("")||empty("Нет исполнителей","Создай страницу артиста в профиле.")}</div>`;
@@ -1063,7 +1063,7 @@ async function render(p,arg){
    </div>
    <div class="section-head"><h2>Чаще всего звучал</h2></div>
    <div class="wrapped-ranking">${top.map((x,i)=>`<div class="wrapped-rank"><b>${i+1}</b><span>${esc(x[0])}</span><strong>${x[1]} ${x[1]===1?"раз":"раза"}</strong></div>`).join("")||empty("Пока нет статистики","Включи несколько треков — здесь появятся твои итоги.")}</div>
-   <p class="sub wrapped-note">Статистика пока считается только в текущей сессии браузера и не отправляется на сервер.</p>
+   <p class="sub wrapped-note">Статистика строится по истории прослушивания твоего аккаунта.</p>
    <button class="btn2" onclick="go('history')">Открыть историю прослушивания</button>`;
  }else if(p==="settings"){
   c.innerHTML=`<h1>Настройки</h1><div class="panel"><h2>Воспроизведение</h2><div class="field"><label>Скорость воспроизведения</label><select onchange="audio.playbackRate=Number(this.value)"><option value="0.5">0.5x</option><option value="0.75">0.75x</option><option value="1" selected>1x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="2">2x</option></select></div><button class="btn2" onclick="toggleMute()">Включить / выключить звук</button></div>
@@ -1088,8 +1088,14 @@ async function render(p,arg){
   people=people.filter(x=>x.id!==user.cloudId);
   c.innerHTML='<h1>Сообщения</h1><p class="sub">Личные сообщения между аккаунтами Spotidy.</p><div class="panel"><div class="field"><label>Имя пользователя</label><input id="chatName" placeholder="Кому написать"></div><div class="field"><label>Сообщение</label><input id="chatText" placeholder="Напиши сообщение..."></div><button class="btn" onclick="sendLocalMessage()">Отправить</button></div><div class="section-head"><h2>Пользователи Spotidy</h2></div>'+(people.map(p=>'<div class="chat-row"><div class="friend-avatar">'+esc(p.username[0].toUpperCase())+'</div><div style="flex:1"><b>'+esc(p.username)+'</b><small class="sub" style="display:block">'+(p.role==="owner"?"Владелец":"Пользователь")+'</small></div><button class="btn2" onclick="showLocalChat(this.dataset.user)" data-user="'+esc(p.username)+'">Открыть чат</button></div>').join("")||empty("Пока нет других пользователей","Когда зарегистрируются другие люди, они появятся здесь."));
  }else if(p==="party"){
-  let room=getSocial("party",null);
-  c.innerHTML=`<div class="hero"><div><p class="eyebrow">LISTENING PARTY</p><h1>Слушаем вместе</h1><p>Создай демонстрационную комнату для совместного прослушивания.</p><button class="btn" onclick="createParty()">Создать комнату</button></div><div class="hero-art">♫</div></div>${room?`<div class="panel"><h2>Комната активна</h2><p class="sub">Код комнаты: <b>${esc(room.code)}</b></p><p class="sub">Сейчас играет: ${esc(current?.title||"ожидание трека")}</p><button class="btn2" onclick="copyPartyCode()">Скопировать код</button><button class="danger" onclick="leaveParty()">Закрыть комнату</button></div>`:""}<p class="sub">Пока комната работает как локальный прототип. Реальная синхронизация участников требует серверной части.</p>`;
+  let room=getSocial("party",null),rooms=[];
+  try{rooms=await apiRequest("/api/rooms")}catch(e){console.warn("Не удалось получить комнаты:",e)}
+  c.innerHTML=`<div class="hero"><div><p class="eyebrow">LISTENING PARTY</p><h1>Слушаем вместе</h1><p>Создавай комнаты и приглашай друзей по коду.</p><button class="btn" onclick="createParty()">Создать комнату</button></div><div class="hero-art">♫</div></div>
+   <div class="panel"><h2>Войти в комнату</h2><div class="row"><div class="field"><label>Код приглашения</label><input id="partyCode" placeholder="Например, A1B2C3"></div><button class="btn" style="align-self:end;margin-bottom:13px" onclick="joinParty()">Присоединиться</button></div></div>
+   ${room?`<div class="panel"><h2>Ты в комнате</h2><p class="sub">Код: <b>${esc(room.code)}</b></p><p class="sub">Владелец: ${room.owner?"ты":"другой пользователь"}</p><button class="btn2" onclick="copyPartyCode()">Скопировать код</button><button class="danger" onclick="leaveParty()">${room.owner?"Закрыть комнату":"Выйти из комнаты"}</button></div>`:""}
+   <div class="section-head"><h2>Открытые комнаты</h2><button class="btn2" onclick="go('party')">↻ Обновить</button></div>
+   ${rooms.map(x=>`<div class="friend-row"><div class="feature-icon">♫</div><div style="flex:1"><b>${esc(x.owner_name)}</b><small class="sub" style="display:block">Код: ${esc(x.code)}</small></div><button class="btn2" onclick="document.getElementById('partyCode').value='${esc(x.code)}';joinParty()">Войти</button></div>`).join("")||empty("Открытых комнат нет","Создай комнату и поделись кодом.")}
+   <p class="sub">Комнаты доступны через сервер. Синхронное воспроизведение позиции между участниками пока не включено.</p>`;
  }else if(p==="store"){
   let owned=getSocial("owned",["green"]);
   let themes=[{id:"green",name:"Spotify Green",color:"#1ed760",price:"Бесплатно"},{id:"purple",name:"Purple Night",color:"#9b7bff",price:"Демо Premium"},{id:"blue",name:"Ocean Blue",color:"#4da3ff",price:"Демо Premium"},{id:"red",name:"Cherry Red",color:"#ff647c",price:"Демо Premium"}];
@@ -1205,28 +1211,43 @@ async function playIds(ids){
  if(queue.length)await loadTrack(queue[0]);else toast("В этом списке пока нет треков");
 }
 async function editTrack(id){
- let t=await get("tracks",id);if(!t||t.owner!==user.id)return;
- let title=prompt("Название трека",t.title);if(title===null)return;
- let artist=prompt("Исполнитель",t.artist);if(artist===null)return;
+ const t=await get("tracks",id);if(!t||t.owner!==user.id)return;
+ const title=prompt("Название трека",t.title);if(title===null)return;
+ const artist=prompt("Исполнитель",t.artist);if(artist===null)return;
  t.title=title.trim()||t.title;t.artist=artist.trim()||t.artist;
- await put("tracks",t);await go(page);
+ try{
+  if(t.cloudId)await apiRequest("/api/tracks/"+encodeURIComponent(t.cloudId),{method:"PUT",body:JSON.stringify({title:t.title,artist:t.artist,album:t.album||"",genre:t.genre||"",lyrics:t.lyrics||"",duration:t.duration||0})});
+  await put("tracks",t);await go(page);toast("Данные трека обновлены.");
+ }catch(e){toast("Не удалось изменить трек: "+e.message)}
 }
 async function deleteTrack(id){
- let t=await get("tracks",id);if(!t||t.owner!==user.id)return;
+ const t=await get("tracks",id);if(!t||t.owner!==user.id)return;
  if(!confirm("Удалить трек?"))return;
- await del("tracks",id);
- let ps=await all("playlists");for(let p of ps){p.trackIds=(p.trackIds||[]).filter(x=>x!==id);await put("playlists",p)}
- user.favorites=(user.favorites||[]).filter(x=>x!==id);await put("users",user);
- if(current?.id===id){audio.pause();current=null;$("pTitle").textContent="Выбери трек";$("pArtist").textContent="Spotidy"}
- await go(page);
+ try{
+  if(t.cloudId)await apiRequest("/api/tracks/"+encodeURIComponent(t.cloudId),{method:"DELETE"});
+  await del("tracks",id);
+  const playlists=await all("playlists");
+  for(const p of playlists){
+   p.trackIds=(p.trackIds||[]).filter(x=>x!==id);
+   if(p.cloudId)await syncOnePlaylist(p);
+   await put("playlists",p);
+  }
+  user.favorites=(user.favorites||[]).filter(x=>x!==id);history=history.filter(x=>x!==id);
+  await put("users",user);await saveCloudLibrary();
+  if(current?.id===id){audio.pause();current=null;$("pTitle").textContent="Выбери трек";$("pArtist").textContent="Spotidy"}
+  await go(page);toast("Трек удалён из каталога.");
+ }catch(e){toast("Не удалось удалить трек: "+e.message)}
 }
+
 async function like(id){
  user.favorites=user.favorites||[];
  user.favorites.includes(id)?user.favorites=user.favorites.filter(x=>x!==id):user.favorites.push(id);
  await put("users",user);
+ try{await saveCloudLibrary()}catch(e){toast("Избранное осталось локально: "+e.message)}
  if(current?.id===id)$("pLike").innerHTML=svgIcon("heart",user.favorites.includes(id));
  if(page==="favorites")await go("favorites");
 }
+
 function likeCurrent(){if(current)like(current.id)}
 async function playTrack(id){
  let ts=await tracks();queue=ts.map(t=>t.id);qi=queue.indexOf(Number(id));await loadTrack(id);
@@ -1240,8 +1261,10 @@ async function loadTrack(id){
  $("pCover").src=t.cover?fileURL(t.cover):"";
  $("pLike").innerHTML=svgIcon("heart",(user.favorites||[]).includes(t.id));
  history.unshift(t.id);history=history.slice(0,50);
+ saveCloudLibrary().catch(e=>console.warn("История не синхронизирована:",e));
  audio.play().then(updatePlay).catch(()=>toast("Нажми ▶ для воспроизведения"));
 }
+
 function updatePlay(){$("playBtn").innerHTML=svgIcon(audio.paused?"play":"pause");$("playerEq")?.classList.toggle("playing",!audio.paused)}
 function togglePlay(){
  if(!current)return toast("Сначала выбери трек");
@@ -1291,7 +1314,12 @@ function globalSearch(q){
  if(page!=="search")go("search").then(()=>{if($("pageSearch")){$("pageSearch").value=q;searchPage(q)}});
  else searchPage(q);
 }
-function clearHistory(){history=[];go("history")}
+async function clearHistory(){
+ history=[];
+ try{await saveCloudLibrary()}catch(e){toast("Не удалось синхронизировать очистку истории: "+e.message)}
+ await go("history");
+}
+
 async function approve(id){let t=await get("tracks",id);if(t){t.status="approved";await put("tracks",t)}go("admin")}
 async function adminDelete(id){if(confirm("Удалить трек?")){await del("tracks",id);go("admin")}}
 async function grantPremium(id){let u=await get("users",id);if(u){u.premium=!u.premium;await put("users",u)}go("admin")}
@@ -1366,9 +1394,36 @@ async function sendModalMessage(name){
  try{await apiRequest("/api/messages",{method:"POST",body:JSON.stringify({recipient:name,body:v})});await showLocalChat(name)}
  catch(e){toast(e.message)}
 }
-function createParty(){let code=Math.random().toString(36).slice(2,8).toUpperCase();setSocial("party",{code,created:Date.now()});go("party");toast("Демо-комната создана")}
-function copyPartyCode(){let r=getSocial("party",null);if(r)navigator.clipboard?.writeText(r.code).then(()=>toast("Код скопирован")).catch(()=>toast("Код комнаты: "+r.code))}
-function leaveParty(){setSocial("party",null);go("party")}
+async function createParty(){
+ try{
+  const result=await apiRequest("/api/rooms",{method:"POST"});
+  setSocial("party",{code:result.code,created:Date.now(),owner:true});
+  await go("party");toast("Комната создана. Поделись кодом с друзьями.");
+ }catch(e){toast("Не удалось создать комнату: "+e.message)}
+}
+async function joinParty(){
+ const code=$("partyCode")?.value.trim().toUpperCase();
+ if(!code)return toast("Введи код комнаты");
+ try{
+  await apiRequest("/api/rooms/"+encodeURIComponent(code)+"/join",{method:"POST"});
+  setSocial("party",{code,created:Date.now(),owner:false});
+  await go("party");toast("Ты присоединился к комнате.");
+ }catch(e){toast("Не удалось войти в комнату: "+e.message)}
+}
+async function copyPartyCode(){
+ const room=getSocial("party",null);if(!room)return;
+ try{await navigator.clipboard.writeText(room.code);toast("Код комнаты скопирован.")}
+ catch(e){showModal("<h2>Код комнаты</h2><p>"+esc(room.code)+"</p><button class='btn2' onclick='closeModal()'>Закрыть</button>")}
+}
+async function leaveParty(){
+ const room=getSocial("party",null);if(!room)return;
+ try{
+  if(room.owner)await apiRequest("/api/rooms/"+encodeURIComponent(room.code),{method:"DELETE"});
+  else await apiRequest("/api/rooms/"+encodeURIComponent(room.code)+"/members/me",{method:"DELETE"});
+  setSocial("party",null);await go("party");toast(room.owner?"Комната закрыта.":"Ты вышел из комнаты.");
+ }catch(e){toast("Не удалось выйти из комнаты: "+e.message)}
+}
+
 function buyTheme(id){let owned=getSocial("owned",["green"]);if(!owned.includes(id)){if(id!=="green"&&!user.premium)return toast("Для этой темы нужен Premium");owned.push(id);setSocial("owned",owned)}let colors={green:"#1ed760",purple:"#9b7bff",blue:"#4da3ff",red:"#ff647c"};document.documentElement.style.setProperty("--green",colors[id]||colors.green);setSocial("theme",id);toast("Тема применена")}
 function setFrame(frame){setSocial("frame",frame);let a=$("topAvatar");if(a)a.style.boxShadow=frame==="none"?"none":"0 0 0 3px "+({green:"#1ed760",gold:"#f3cc68",purple:"#9b7bff"}[frame]||"#1ed760");toast("Оформление профиля обновлено")}
 function karaokeLines(text){return (text||"").split("\n").map(x=>x.trim()).filter(Boolean)}
