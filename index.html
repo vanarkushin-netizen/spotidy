@@ -391,6 +391,28 @@ async function apiRequest(path,options={}){
  if(!response.ok)throw new Error(data.detail||data.message||("Ошибка сервера "+response.status));
  return data;
 }
+async function apiFile(path){
+ let token=localStorage.getItem(TOKEN_KEY);
+ let response=await fetch(API_BASE+path,{headers:token?{Authorization:"Bearer "+token}:{}});
+ if(!response.ok)throw new Error("Не удалось загрузить файл ("+response.status+")");
+ return await response.blob();
+}
+async function syncCloudTracks(){
+ if(!user?.cloudId)return;
+ try{
+  const remote=await apiRequest("/api/tracks");
+  const local=await all("tracks");
+  const known=new Set(local.map(t=>t.cloudId).filter(Boolean));
+  for(const item of remote){
+   if(known.has(item.id))continue;
+   const audioBlob=await apiFile(item.audio_url);
+   const coverBlob=item.cover_url?await apiFile(item.cover_url):null;
+   const track={cloudId:item.id,owner:item.owner_id===user.cloudId?user.id:null,title:item.title,artist:item.artist,album:item.album||"",genre:item.genre||"",lyrics:item.lyrics||"",duration:Number(item.duration)||0,file:audioBlob,cover:coverBlob,status:"approved",created:item.created*1000};
+   track.id=await add("tracks",track);
+  }
+ }catch(e){console.warn("Spotidy cloud tracks:",e)}
+}
+
 async function syncLocalUser(remote){
  let users=await all("users");
  let local=users.find(x=>x.cloudId===remote.id)||users.find(x=>x.username.toLowerCase()===remote.username.toLowerCase());
@@ -424,7 +446,7 @@ async function authSubmit(){
 }
 async function enter(){
  $("auth").classList.add("hidden");$("app").classList.remove("hidden");
- await refreshUser();await go("home",null,false);
+ await refreshUser();await syncCloudTracks();await go("home",null,false);
 }
 async function refreshUser(){
  if(!user)return logout();
@@ -633,16 +655,18 @@ async function uploadTrack(){
  if(coverFile&&coverFile.size>10*1024*1024)return toast("Обложка должна быть меньше 10 МБ.");
  let album=$("albumName").value.trim();
  try{
-  let t={owner:user.id,file,title,artist,cover:coverFile||null,album,genre:$("genre").value.trim(),lyrics:$("lyrics").value,duration:0,status:"approved",created:Date.now()};
-  let id=await add("tracks",t);
-  let a=new Audio(URL.createObjectURL(file));
-  a.addEventListener("loadedmetadata",async()=>{let x=await get("tracks",id);if(x){x.duration=a.duration;await put("tracks",x)}},{once:true});
-  if(album){
-   let albums=await all("albums");
-   if(!albums.some(x=>x.name===album&&x.artist===artist))await add("albums",{name:album,artist,cover:coverFile||null,owner:user.id});
-  }
-  toast("Трек добавлен!");await go("library");
- }catch(e){toast("Не удалось сохранить файл. Возможно, закончилось место браузера.")}
+  let probe=new Audio(URL.createObjectURL(file));
+  let duration=await new Promise(resolve=>{probe.addEventListener("loadedmetadata",()=>resolve(probe.duration||0),{once:true});probe.addEventListener("error",()=>resolve(0),{once:true})});
+  let meta={title,artist,album,genre:$("genre").value.trim(),lyrics:$("lyrics").value,duration};
+  let form=new FormData();form.append("meta",JSON.stringify(meta));form.append("audio",file,file.name);if(coverFile)form.append("cover",coverFile,coverFile.name);
+  let response=await fetch(API_BASE+"/api/tracks",{method:"POST",headers:{Authorization:"Bearer "+localStorage.getItem(TOKEN_KEY)},body:form});
+  let result={};try{result=await response.json()}catch(e){}
+  if(!response.ok)throw new Error(result.detail||"Ошибка загрузки на сервер");
+  let t={cloudId:result.id,owner:user.id,file,title,artist,cover:coverFile||null,album,genre:meta.genre,lyrics:meta.lyrics,duration,status:"approved",created:Date.now()};
+  await add("tracks",t);
+  if(album){let albums=await all("albums");if(!albums.some(x=>x.name===album&&x.artist===artist))await add("albums",{name:album,artist,cover:coverFile||null,owner:user.id})}
+  toast("Трек загружен на общий сервер Spotidy!");await go("library");
+ }catch(e){toast("Не удалось загрузить трек: "+e.message)}
 }
 async function saveProfile(){
  user.bio=$("bio").value;
