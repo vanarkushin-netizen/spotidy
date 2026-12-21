@@ -36,7 +36,7 @@ button,input,textarea,select{font:inherit}button{cursor:pointer}button:disabled{
 .circle{width:32px;height:32px;border-radius:50%;border:0;background:#050505;color:white;font-size:20px}
 .search{width:min(420px,50%);position:relative}
 .search input{width:100%;background:#242424;border:1px solid transparent;color:white;padding:13px 18px 13px 43px;border-radius:30px;outline:none}
-.search:before{content:"⌕";position:absolute;left:15px;top:8px;font-size:24px;color:#ddd}
+.search:before{content:"";position:absolute;left:17px;top:15px;width:13px;height:13px;border:2px solid #ddd;border-radius:50%;transform:scale(.78);transform-origin:top left;pointer-events:none}.search:after{content:"";position:absolute;left:28px;top:27px;width:8px;height:2px;background:#ddd;transform:rotate(45deg);border-radius:2px;pointer-events:none}
 .search input:focus{border-color:white}
 .top-actions{margin-left:auto;display:flex;align-items:center;gap:10px}
 .premium-btn{border:0;border-radius:25px;padding:10px 15px;font-size:12px;font-weight:bold;background:white;color:#111}
@@ -139,6 +139,54 @@ input[type=range]{accent-color:var(--green)}
 .player{grid-template-columns:1fr 1fr}.controls{gap:5px}
 .quick-grid{grid-template-columns:1fr 1fr}
 }
+
+/* Spotidy polish update */
+:root{--green:#1ed760}
+button{transition:background .16s ease,color .16s ease,transform .16s ease,border-color .16s ease}
+.nav{min-height:42px;gap:15px;padding:10px 12px}
+.nav .ico{width:22px;height:22px;display:grid;place-items:center;flex:0 0 22px;font-size:0}
+.svg-ico{width:20px;height:20px;display:block;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav .svg-ico{width:21px;height:21px}
+.circle{display:grid;place-items:center;font-size:0;flex:0 0 32px}
+.circle .svg-ico{width:18px;height:18px}
+.search input{padding-left:46px;height:48px}
+.icon{display:inline-flex;align-items:center;justify-content:center;min-width:34px;min-height:34px;border-radius:50%;font-size:0}
+.icon .svg-ico{width:19px;height:19px}
+.icon:hover{background:#ffffff12}
+.play{display:grid;place-items:center;font-size:0;flex:0 0 36px}
+.play .svg-ico{width:17px;height:17px;stroke-width:2.2}
+.card-play{display:grid;place-items:center;font-size:0;box-shadow:0 5px 16px #0007}
+.card-play .svg-ico{width:19px;height:19px;stroke:#07140b;stroke-width:2.5}
+.track{min-height:60px}
+.track-actions{align-items:center}
+.player{min-height:90px}
+.now{position:relative}
+.player-eq{display:flex;align-items:center;gap:2px;height:22px;margin-left:4px;opacity:.35}
+.player-eq i{display:block;width:3px;height:5px;border-radius:3px;background:var(--green);transform-origin:center}
+.player-eq.playing{opacity:1}
+.player-eq.playing i{animation:eq .75s ease-in-out infinite alternate}
+.player-eq.playing i:nth-child(2){animation-delay:.15s}.player-eq.playing i:nth-child(3){animation-delay:.3s}.player-eq.playing i:nth-child(4){animation-delay:.08s}.player-eq.playing i:nth-child(5){animation-delay:.22s}
+@keyframes eq{from{transform:scaleY(.5)}to{transform:scaleY(3.2)}}
+.wrapped-hero{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:245px;padding:30px;border-radius:12px;background:linear-gradient(120deg,#5b35a4,#28205e 55%,#111827);overflow:hidden}
+.wrapped-hero h1{font-size:clamp(34px,5vw,58px);line-height:1.03;margin:10px 0}
+.wrapped-hero p{color:#e1dcf5;max-width:480px;line-height:1.5}
+.eyebrow{font-size:11px;font-weight:800;letter-spacing:2px}
+.wrapped-disc{width:170px;height:170px;flex:0 0 170px;border-radius:50%;display:grid;place-items:center;background:repeating-radial-gradient(circle,#111 0 3px,#292929 4px 5px);box-shadow:0 15px 40px #0008;color:#b8a0ff;font-size:66px}
+.wrapped-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:22px 0}
+.wrapped-stat{background:#ffffff0b;border:1px solid #ffffff12;border-radius:10px;padding:18px;min-width:0}
+.wrapped-stat small,.wrapped-stat span{display:block;color:var(--muted)}
+.wrapped-stat strong{display:block;font-size:clamp(23px,3vw,36px);margin:10px 0;overflow-wrap:anywhere}
+.wrapped-stat .genre-value{font-size:clamp(17px,2vw,25px)}
+.wrapped-ranking{background:#ffffff08;border-radius:10px;padding:8px 18px}
+.wrapped-rank{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:12px;padding:13px 4px;border-bottom:1px solid #ffffff12}
+.wrapped-rank:last-child{border:0}.wrapped-rank>b{color:var(--green)}.wrapped-rank>strong{color:var(--muted);font-size:12px}
+.wrapped-note{margin:18px 0}
+.mobile-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:54px;font-size:10px}
+.mobile-nav span{font-size:0!important;display:grid;place-items:center;width:22px;height:22px;margin:0}
+.mobile-nav .svg-ico{width:21px;height:21px}
+@media(max-width:850px){.player-eq{display:none}.wrapped-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.wrapped-hero{min-height:190px;padding:22px}.wrapped-disc{width:110px;height:110px;flex-basis:110px;font-size:46px}}
+@media(max-width:500px){.wrapped-hero{padding:18px}.wrapped-disc{width:78px;height:78px;flex-basis:78px;font-size:34px}.wrapped-rank{grid-template-columns:25px 1fr auto}.wrapped-rank>strong{font-size:11px}}
+
 </style>
 </head>
 <body>
@@ -175,6 +223,7 @@ input[type=range]{accent-color:var(--green)}
    <div style="border-top:1px solid #333;margin-top:12px;padding-top:10px">
     <button class="nav" onclick="go('favorites')"><span class="ico">♥</span>Любимые треки</button>
     <button class="nav" onclick="go('history')"><span class="ico">◷</span>История</button>
+    <button class="nav" onclick="go('wrapped')"><span class="ico">▥</span>Твоя статистика</button>
     <button class="nav" onclick="go('upload')"><span class="ico">↑</span>Загрузить музыку</button>
     <button class="nav" onclick="go('profile')"><span class="ico">◉</span>Профиль</button>
     <button class="nav" onclick="go('premium')"><span class="ico">✦</span>Premium</button>
@@ -209,7 +258,7 @@ input[type=range]{accent-color:var(--green)}
  <footer class="player">
   <div class="now">
    <img id="pCover" alt="">
-   <div class="now-info"><b id="pTitle">Выбери трек</b><small id="pArtist">Spotidy</small></div>
+   <div class="now-info"><b id="pTitle">Выбери трек</b><small id="pArtist">Spotidy</small></div><div class="player-eq" id="playerEq" aria-label="Эквалайзер"><i></i><i></i><i></i><i></i><i></i></div>
    <button class="icon" id="pLike" onclick="likeCurrent()">♡</button>
   </div>
   <div class="center-player">
@@ -237,6 +286,46 @@ input[type=range]{accent-color:var(--green)}
 <audio id="audio"></audio>
 
 <script>
+
+const ICON_PATHS={
+ home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+ search:'<circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/>',
+ library:'<path d="M4 5h16M4 10h16M4 15h10M4 20h10"/>',
+ heart:'<path d="M20.8 8.8c0 5.2-8.8 11-8.8 11s-8.8-5.8-8.8-11A4.8 4.8 0 0 1 12 6.1a4.8 4.8 0 0 1 8.8 2.7Z"/>',
+ history:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+ upload:'<path d="M12 16V4m-5 5 5-5 5 5M4 20h16"/>',
+ user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+ premium:'<path d="m12 3 2.4 5 5.5.8-4 3.9.9 5.5-4.8-2.6-4.8 2.6.9-5.5-4-3.9 5.5-.8z"/>',
+ settings:'<circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.7-1.4-2.4 1.4-1.1a8 8 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.7 1.4 2.4-1.4 1.1a8 8 0 0 1 0 2Z"/>',
+ logout:'<path d="M10 17l5-5-5-5M15 12H3M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/>',
+ back:'<path d="m15 18-6-6 6-6"/>',forward:'<path d="m9 18 6-6-6-6"/>',
+ play:'<path d="m8 5 11 7-11 7z"/>',pause:'<path d="M8 5h3v14H8zM15 5h3v14h-3z"/>',
+ shuffle:'<path d="m16 3 5 4-5 4M3 7h3c5 0 7 10 12 10h3M16 14l5 3-5 4M3 17h3c2 0 3-1 4-3"/>',
+ prev:'<path d="M6 5v14M19 5 8 12l11 7z"/>',next:'<path d="M18 5v14M5 5l11 7-11 7z"/>',
+ repeat:'<path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/>',
+ queue:'<path d="M4 6h16M4 11h16M4 16h10M4 21h10"/>',
+ volume:'<path d="M4 10v4h4l5 4V6l-5 4z"/><path d="M17 9a5 5 0 0 1 0 6M19 5a10 10 0 0 1 0 14"/>',
+ sleep:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+ lyrics:'<path d="M9 18V5l12-2v13M9 8l12-2"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'
+};
+function svgIcon(name,filled=false){let path=ICON_PATHS[name]||ICON_PATHS.library;return '<svg class="svg-ico" viewBox="0 0 24 24" aria-hidden="true"'+(filled?' style="fill:currentColor;stroke:currentColor"':'')+'>'+path+'</svg>'}
+function applyIcons(){
+ const map={'⌂':'home','⌕':'search','▤':'library','♥':'heart','◷':'history','↑':'upload','◉':'user','✦':'premium','⚙':'settings','⇥':'logout','▥':'library'};
+ document.querySelectorAll('.ico').forEach(el=>{let k=map[el.textContent.trim()];if(k)el.innerHTML=svgIcon(k)});
+ document.querySelectorAll('.mobile-nav button').forEach((el,i)=>{let names=['home','search','library','premium','user'];let span=el.querySelector('span');if(span)span.innerHTML=svgIcon(names[i])});
+ let circles=document.querySelectorAll('.topbar .circle');if(circles[0])circles[0].innerHTML=svgIcon('back');if(circles[1])circles[1].innerHTML=svgIcon('forward');
+ const ids={shuffleBtn:'shuffle',repeatBtn:'repeat'};
+ Object.entries(ids).forEach(([id,n])=>{let el=$(id);if(el)el.innerHTML=svgIcon(n)});
+ const controls=document.querySelectorAll('.controls .icon');
+ if(controls[0])controls[0].innerHTML=svgIcon('shuffle');
+ if(controls[1])controls[1].innerHTML=svgIcon('prev');
+ if(controls[3])controls[3].innerHTML=svgIcon('next');
+ if(controls[4])controls[4].innerHTML=svgIcon('repeat');
+ const right=document.querySelectorAll('.player-right .icon');
+ if(right[0])right[0].innerHTML=svgIcon('queue');if(right[1])right[1].innerHTML=svgIcon('volume');if(right[2])right[2].innerHTML=svgIcon('sleep');if(right[3])right[3].innerHTML=svgIcon('lyrics');
+ $('pLike').innerHTML=svgIcon('heart');
+}
+
 const DB="SpotidyV3";
 let db,user,page="home",authMode="login",audio=document.getElementById("audio");
 let queue=[],qi=0,current=null,shuffle=false,repeat=false,history=[],sleepTimer=null,muted=false;
@@ -311,13 +400,13 @@ function trackHTML(t,i,own=false){
  return `<div class="track"><span style="color:#aaa">${i+1}</span><img src="${t.cover?fileURL(t.cover):""}" onerror="this.style.visibility='hidden'">
  <div class="track-info" onclick="playTrack(${t.id})"><b>${esc(t.title)}</b><small>${esc(t.artist||"Неизвестный исполнитель")}</small></div>
  <span class="track-time">${fmt(t.duration)}</span><div class="track-actions">
- <button class="icon ${(user.favorites||[]).includes(t.id)?"liked":""}" onclick="like(${t.id})" title="В избранное">♥</button>
+ <button class="icon ${(user.favorites||[]).includes(t.id)?"liked":""}" onclick="like(${t.id})" title="В избранное">${svgIcon("heart",(user.favorites||[]).includes(t.id))}</button>
  <button class="icon extra" onclick="playlistMenu(${t.id})" title="Добавить в плейлист">＋</button>
  ${own?`<button class="icon extra" onclick="editTrack(${t.id})" title="Изменить">✎</button><button class="icon extra" onclick="deleteTrack(${t.id})" title="Удалить">×</button>`:""}
  </div></div>`;
 }
 function card(t){
- return `<div class="card" onclick="playTrack(${t.id})"><div class="cover">${imageHTML(t.cover)}</div><b>${esc(t.title)}</b><small>${esc(t.artist)}</small><button class="card-play" onclick="event.stopPropagation();playTrack(${t.id})">▶</button></div>`;
+ return `<div class="card" onclick="playTrack(${t.id})"><div class="cover">${imageHTML(t.cover)}</div><b>${esc(t.title)}</b><small>${esc(t.artist)}</small><button class="card-play" onclick="event.stopPropagation();playTrack(${t.id})">${svgIcon("play")}</button></div>`;
 }
 function listCard(p){return `<div class="library-item" onclick="go('playlist',${p.id})"><div class="lib-icon">♫</div><div><b>${esc(p.name)}</b><small>Плейлист</small></div></div>`}
 async function renderLibrary(){
@@ -353,6 +442,7 @@ async function render(p,arg){
    <div class="quick-grid cards" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">
     <div class="card" onclick="go('favorites')"><div class="cover">♥</div><b>Любимые треки</b></div>
     <div class="card" onclick="go('library')"><div class="cover">▤</div><b>Моя библиотека</b></div>
+    <div class="card" onclick="go('wrapped')"><div class="cover wrapped-cover"><span>▥</span></div><b>Твоя статистика</b><small>Музыкальные итоги</small></div>
     <div class="card" onclick="go('premium')"><div class="cover">✦</div><b>Spotidy Premium</b></div>
    </div>
    <div class="section-head"><h2>Недавно добавленные</h2><button onclick="go('library')">Показать всё</button></div>
@@ -422,6 +512,24 @@ async function render(p,arg){
   let a=await get("albums",arg);if(!a)return c.innerHTML=empty("Альбом не найден","");
   let list=ts.filter(t=>t.album===a.name&&t.artist===a.artist);
   c.innerHTML=`<h1>${esc(a.name)}</h1><p class="sub">${esc(a.artist)}</p><button class="btn" onclick="playIds(${JSON.stringify(list.map(t=>t.id))})">▶ Слушать альбом</button><div class="tracks" style="margin-top:15px">${list.map((t,i)=>trackHTML(t,i)).join("")}</div>`;
+ }else if(p==="wrapped"){
+  let played=history.map(id=>ts.find(t=>t.id===id)).filter(Boolean);
+  let counts={};played.forEach(t=>counts[t.artist]=(counts[t.artist]||0)+1);
+  let top=Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  let genres={};played.forEach(t=>{let g=t.genre||"Без жанра";genres[g]=(genres[g]||0)+1});
+  let topGenre=Object.entries(genres).sort((a,b)=>b[1]-a[1])[0];
+  let unique=new Set(played.map(t=>t.id)).size;
+  c.innerHTML=`<div class="wrapped-hero"><div><p class="eyebrow">SPOTIDY • YOUR MUSIC RECAP</p><h1>Твоя музыка.<br>Твои моменты.</h1><p>Небольшая статистика твоих прослушиваний в этой сессии.</p></div><div class="wrapped-disc"><span>♫</span></div></div>
+   <div class="wrapped-stats">
+    <div class="wrapped-stat"><small>Всего запусков</small><strong>${played.length}</strong><span>в этой сессии</span></div>
+    <div class="wrapped-stat"><small>Разных треков</small><strong>${unique}</strong><span>прослушано</span></div>
+    <div class="wrapped-stat"><small>Любимые треки</small><strong>${(user.favorites||[]).length}</strong><span>в библиотеке</span></div>
+    <div class="wrapped-stat"><small>Твой жанр</small><strong class="genre-value">${esc(topGenre?.[0]||"—")}</strong><span>по истории сессии</span></div>
+   </div>
+   <div class="section-head"><h2>Чаще всего звучал</h2></div>
+   <div class="wrapped-ranking">${top.map((x,i)=>`<div class="wrapped-rank"><b>${i+1}</b><span>${esc(x[0])}</span><strong>${x[1]} ${x[1]===1?"раз":"раза"}</strong></div>`).join("")||empty("Пока нет статистики","Включи несколько треков — здесь появятся твои итоги.")}</div>
+   <p class="sub wrapped-note">Статистика пока считается только в текущей сессии браузера и не отправляется на сервер.</p>
+   <button class="btn2" onclick="go('history')">Открыть историю прослушивания</button>`;
  }else if(p==="settings"){
   c.innerHTML=`<h1>Настройки</h1><div class="panel"><h2>Воспроизведение</h2><div class="field"><label>Скорость воспроизведения</label><select onchange="audio.playbackRate=Number(this.value)"><option value="0.5">0.5x</option><option value="0.75">0.75x</option><option value="1" selected>1x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="2">2x</option></select></div><button class="btn2" onclick="toggleMute()">Включить / выключить звук</button></div>
    <div class="panel"><h2>Данные</h2><p class="sub">Музыка, обложки, аккаунты и плейлисты хранятся в этом браузере. Экспорт сохранит резервную копию библиотеки.</p><button class="btn" onclick="exportData()">Экспорт библиотеки</button><label class="file">Импорт библиотеки<input type="file" accept="application/json" onchange="importData(this.files[0])"></label></div>
@@ -513,7 +621,7 @@ async function like(id){
  user.favorites=user.favorites||[];
  user.favorites.includes(id)?user.favorites=user.favorites.filter(x=>x!==id):user.favorites.push(id);
  await put("users",user);
- if(current?.id===id)$("pLike").textContent=user.favorites.includes(id)?"♥":"♡";
+ if(current?.id===id)$("pLike").innerHTML=svgIcon("heart",user.favorites.includes(id));
  if(page==="favorites")await go("favorites");
 }
 function likeCurrent(){if(current)like(current.id)}
@@ -527,11 +635,11 @@ async function loadTrack(id){
  audio.dataset.url=URL.createObjectURL(t.file);audio.src=audio.dataset.url;audio.playbackRate=1;
  $("pTitle").textContent=t.title;$("pArtist").textContent=t.artist;
  $("pCover").src=t.cover?fileURL(t.cover):"";
- $("pLike").textContent=(user.favorites||[]).includes(t.id)?"♥":"♡";
+ $("pLike").innerHTML=svgIcon("heart",(user.favorites||[]).includes(t.id));
  history.unshift(t.id);history=history.slice(0,50);
  audio.play().then(updatePlay).catch(()=>toast("Нажми ▶ для воспроизведения"));
 }
-function updatePlay(){$("playBtn").textContent=audio.paused?"▶":"Ⅱ"}
+function updatePlay(){$("playBtn").innerHTML=svgIcon(audio.paused?"play":"pause");$("playerEq")?.classList.toggle("playing",!audio.paused)}
 function togglePlay(){
  if(!current)return toast("Сначала выбери трек");
  if(audio.paused)audio.play().catch(()=>toast("Не удалось воспроизвести файл"));else audio.pause();
@@ -608,6 +716,7 @@ async function importData(file){
   await go("playlists");
  }catch(e){toast("Не удалось импортировать файл")}
 }
+applyIcons();
 init();
 </script>
 </body>
