@@ -729,7 +729,7 @@ const DB="SpotidyV3";
 let db,user,page="home",authMode="login",audio=document.getElementById("audio");
 let queue=[],qi=0,current=null,shuffle=false,repeat=false,history=[],sleepTimer=null,muted=false;
 let backStack=[],forwardStack=[],toastTimer,libraryType="all";
-let currentPageArg=null,viewSequence=0,cloudLibrarySaveTimer=null,searchTimer=null,globalSearchTimer=null,searchRevision=0,trackLoadSequence=0;
+let currentPageArg=null,viewSequence=0,cloudTracksSyncPromise=null,cloudLibrarySaveTimer=null,searchTimer=null,globalSearchTimer=null,searchRevision=0,trackLoadSequence=0;
 const objectURLCache=new WeakMap(),cloudAudioCache=new Map();
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -779,7 +779,7 @@ async function apiRequest(path,options={}){
 }
 async function apiFile(path){
  let token=localStorage.getItem(TOKEN_KEY);
- const url=/^https?:\\/\\//i.test(path)?path:API_BASE+path;
+ const url=/^https?:\/\//i.test(path)?path:API_BASE+path;
  let response=await fetch(url,{headers:token?{Authorization:"Bearer "+token}:{}});
  if(!response.ok)throw new Error("Не удалось загрузить файл ("+response.status+")");
  return await response.blob();
@@ -894,7 +894,7 @@ async function refreshCatalog(){
  try{
   const button=document.querySelector('[onclick="refreshCatalog()"]');
   if(button){button.disabled=true;button.textContent="Обновление..."}
-  await syncCloudTracks();
+  await syncCloudTracksOnce();
   await go("catalog",null,false);
   toast("Общий каталог обновлён");
  }catch(e){toast("Не удалось обновить каталог: "+e.message)}
@@ -950,7 +950,7 @@ async function enter(){
  const sessionId=user.id;
  // Paint the app from IndexedDB first. Cloud sync happens after the interface is usable.
  (async()=>{
-  const results=await Promise.allSettled([syncCloudTracks(),refreshUser(false)]);
+  const results=await Promise.allSettled([syncCloudTracksOnce(),refreshUser(false)]);
   if(user?.id!==sessionId)return;
   if(results[0].status==="fulfilled"){
    await Promise.allSettled([syncCloudPlaylists(),syncCloudLibrary()]);
@@ -1022,18 +1022,29 @@ async function libraryFilter(type,button){
  document.querySelectorAll(".chip").forEach(x=>x.classList.remove("active"));
  button.classList.add("active");await renderLibrary();
 }
+function syncCloudTracksOnce(){
+ if(cloudTracksSyncPromise)return cloudTracksSyncPromise;
+ cloudTracksSyncPromise=syncCloudTracks().finally(()=>{cloudTracksSyncPromise=null});
+ return cloudTracksSyncPromise;
+}
 async function go(p,arg,record=true){
  if(!user)return;
  if(record&&page!==p){backStack.push({page,arg:currentPageArg});if(backStack.length>40)backStack.shift();forwardStack=[]}
  page=p;currentPageArg=arg;
- const navVersion=++viewSequence;
+ const navVersion=++viewSequence,userId=user.id;
  document.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("active",x.dataset.page===p));
  await render(p,arg);
  if(navVersion!==viewSequence)return;
  applyIcons();
+ if(p==="catalog"||p==="library"){
+  syncCloudTracksOnce().then(async()=>{
+   if(user?.id!==userId||page!==p||currentPageArg!==arg)return;
+   await render(p,arg);if(navVersion===viewSequence)applyIcons();
+  }).catch(e=>console.warn("Каталог пока не обновлён:",e));
+ }
 }
-async function goBack(){let x=backStack.pop();if(!x)return toast("Нет предыдущей страницы");forwardStack.push({page,arg:null});await go(x.page,x.arg,false)}
-async function goForward(){let x=forwardStack.pop();if(!x)return toast("Нет следующей страницы");backStack.push({page,arg:null});await go(x.page,x.arg,false)}
+async function goBack(){let x=backStack.pop();if(!x)return toast("Нет предыдущей страницы");forwardStack.push({page,arg:currentPageArg});await go(x.page,x.arg,false)}
+async function goForward(){let x=forwardStack.pop();if(!x)return toast("Нет следующей страницы");backStack.push({page,arg:currentPageArg});await go(x.page,x.arg,false)}
 async function render(p,arg){
  let c=$("content"),ts=await tracks(),mine=ts.filter(t=>t.owner===user.id);
  if(p==="home"){
