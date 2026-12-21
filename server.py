@@ -3,7 +3,8 @@ from contextlib import contextmanager
 from typing import Optional
 from fastapi import FastAPI, HTTPException, Depends, Header, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, FileResponse
+from pathlib import Path
 from pydantic import BaseModel, Field
 import psycopg
 from psycopg.rows import dict_row
@@ -137,6 +138,15 @@ class TrackMeta(BaseModel):
 
 @app.get("/")
 def root():
+    # Serve the actual Spotidy interface from the same Render service as the API.
+    # This keeps the website and API on one deployment, so index.html updates go live together.
+    frontend = Path(__file__).with_name("index.html")
+    if not frontend.is_file():
+        raise HTTPException(404, "Frontend index.html was not found on the server")
+    return FileResponse(frontend, media_type="text/html")
+
+@app.get("/api")
+def api_info():
     return {"service":"Spotidy API","status":"online","database":"PostgreSQL","owner":OWNER_NAME}
 
 @app.get("/health")
