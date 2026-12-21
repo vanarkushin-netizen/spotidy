@@ -729,6 +729,8 @@ const DB="SpotidyV3";
 let db,user,page="home",authMode="login",audio=document.getElementById("audio");
 let queue=[],qi=0,current=null,shuffle=false,repeat=false,history=[],sleepTimer=null,muted=false;
 let backStack=[],forwardStack=[],toastTimer,libraryType="all";
+let currentPageArg=null,viewSequence=0,cloudLibrarySaveTimer=null,searchTimer=null,globalSearchTimer=null,searchRevision=0,trackLoadSequence=0;
+const objectURLCache=new WeakMap(),cloudAudioCache=new Map();
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=s=>Number.isFinite(Number(s))?Math.floor(Number(s)/60)+":"+String(Math.floor(Number(s)%60)).padStart(2,"0"):"0:00";
@@ -741,7 +743,16 @@ const put=(n,o)=>req(n,"readwrite",["put",o]);
 const add=(n,o)=>req(n,"readwrite",["add",o]);
 const del=(n,id)=>req(n,"readwrite",["delete",Number(id)]);
 async function hash(s){if(crypto?.subtle){let x=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return [...new Uint8Array(x)].map(v=>v.toString(16).padStart(2,"0")).join("")}return "local:"+s}
-function fileURL(value){if(!value)return "";if(typeof value==="string")return value;if(value instanceof Blob)return URL.createObjectURL(value);return ""}
+function fileURL(value){
+ if(!value)return "";
+ if(typeof value==="string")return value;
+ if(value instanceof Blob){
+  let cached=objectURLCache.get(value);
+  if(!cached){cached=URL.createObjectURL(value);objectURLCache.set(value,cached)}
+  return cached;
+ }
+ return "";
+}
 function imageHTML(value){return value?'<img src="'+fileURL(value)+'" alt="">':"♫"}
 
 function fileToDataURL(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(new Error("Не удалось прочитать изображение"));reader.readAsDataURL(file)})}
@@ -768,7 +779,8 @@ async function apiRequest(path,options={}){
 }
 async function apiFile(path){
  let token=localStorage.getItem(TOKEN_KEY);
- let response=await fetch(API_BASE+path,{headers:token?{Authorization:"Bearer "+token}:{}});
+ const url=/^https?:\\/\\//i.test(path)?path:API_BASE+path;
+ let response=await fetch(url,{headers:token?{Authorization:"Bearer "+token}:{}});
  if(!response.ok)throw new Error("Не удалось загрузить файл ("+response.status+")");
  return await response.blob();
 }
@@ -776,7 +788,9 @@ async function syncCloudTracks(){
  if(!user?.cloudId)return;
  const remote=await apiRequest("/api/tracks");
  const local=await all("tracks");
+ const writes=[];
  for(const item of remote){
+  const coverUrl=item.cover_url?API_BASE+"/api/public/tracks/"+encodeURIComponent(item.id)+"/cover":null;
   const existing=local.find(t=>t.cloudId===item.id);
   if(existing){
    existing.owner=item.owner_id===user.cloudId?user.id:null;
@@ -784,29 +798,41 @@ async function syncCloudTracks(){
    existing.title=item.title;existing.artist=item.artist;existing.album=item.album||"";
    existing.genre=item.genre||"";existing.lyrics=item.lyrics||"";
    existing.duration=Number(item.duration)||0;existing.status="approved";
-   await put("tracks",existing);continue;
+   existing.remoteAudioUrl=item.audio_url;
+   if(!(existing.cover instanceof Blob))existing.cover=coverUrl;
+   writes.push(put("tracks",existing));
+   continue;
   }
-  try{
-   const audioBlob=await apiFile(item.audio_url);
-   const coverBlob=item.cover_url?await apiFile(item.cover_url):null;
-   const track={cloudId:item.id,owner:item.owner_id===user.cloudId?user.id:null,ownerName:item.owner_name||"Пользователь Spotidy",title:item.title,artist:item.artist,album:item.album||"",genre:item.genre||"",lyrics:item.lyrics||"",duration:Number(item.duration)||0,file:audioBlob,cover:coverBlob,status:"approved",created:item.created*1000};
-   track.id=await add("tracks",track);
-  }catch(e){console.warn("Не удалось синхронизировать трек "+item.id,e)}
+  const track={
+   cloudId:item.id,owner:item.owner_id===user.cloudId?user.id:null,
+   ownerName:item.owner_name||"Пользователь Spotidy",title:item.title,
+   artist:item.artist,album:item.album||"",genre:item.genre||"",
+   lyrics:item.lyrics||"",duration:Number(item.duration)||0,
+   file:null,remoteAudioUrl:item.audio_url,cover:coverUrl,
+   status:"approved",created:Number(item.created||0)*1000
+  };
+  writes.push(add("tracks",track));
  }
+ await Promise.all(writes);
  const remoteIds=new Set(remote.map(x=>x.id));
  const stale=local.filter(t=>t.cloudId&&!remoteIds.has(t.cloudId));
  if(stale.length){
   const removed=new Set(stale.map(t=>t.id));
-  for(const t of stale)await del("tracks",t.id);
+  await Promise.all(stale.map(t=>del("tracks",t.id)));
   user.favorites=(user.favorites||[]).filter(id=>!removed.has(id));
   history=history.filter(id=>!removed.has(id));
   await put("users",user);
   const playlists=await all("playlists");
+  const playlistWrites=[];
   for(const p of playlists){
    const before=p.trackIds||[];
    p.trackIds=before.filter(id=>!removed.has(id));
-   if(p.trackIds.length!==before.length){if(p.cloudId)await syncOnePlaylist(p);await put("playlists",p)}
+   if(p.trackIds.length!==before.length){
+    playlistWrites.push(put("playlists",p));
+    if(p.cloudId)playlistWrites.push(syncOnePlaylist(p));
+   }
   }
+  await Promise.all(playlistWrites);
   await saveCloudLibrary();
  }
 }
@@ -845,6 +871,13 @@ async function saveCloudLibrary(){
  const historyIds=history.map(id=>byId.get(id)).filter(Boolean);
  await apiRequest("/api/me/library",{method:"PUT",body:JSON.stringify({favorite_ids:favoriteIds,history_ids:historyIds})});
 }
+function queueCloudLibrarySave(){
+ if(cloudLibrarySaveTimer)clearTimeout(cloudLibrarySaveTimer);
+ cloudLibrarySaveTimer=setTimeout(()=>{
+  cloudLibrarySaveTimer=null;
+  saveCloudLibrary().catch(e=>console.warn("Облачная медиатека синхронизируется позже:",e));
+ },350);
+}
 async function syncCloudLibrary(){
  if(!user?.cloudId)return;
  const remote=await apiRequest("/api/me/library"),localTracks=await all("tracks");
@@ -858,8 +891,14 @@ async function syncCloudLibrary(){
 }
 
 async function refreshCatalog(){
- try{await go("catalog",null,false);toast("Общий каталог обновлён")}
- catch(e){toast("Не удалось обновить каталог: "+e.message)}
+ try{
+  const button=document.querySelector('[onclick="refreshCatalog()"]');
+  if(button){button.disabled=true;button.textContent="Обновление..."}
+  await syncCloudTracks();
+  await go("catalog",null,false);
+  toast("Общий каталог обновлён");
+ }catch(e){toast("Не удалось обновить каталог: "+e.message)}
+ finally{const button=document.querySelector('[onclick="refreshCatalog()"]');if(button){button.disabled=false;button.textContent="↻ Обновить"}}
 }
 
 async function syncLocalUser(remote){
@@ -902,18 +941,38 @@ async function enter(){
  document.documentElement.style.setProperty("--green",colors[theme]||colors.green);
  const frame=getSocial("frame","none"),avatar=$("topAvatar");
  if(avatar)avatar.style.boxShadow=frame==="none"?"none":"0 0 0 3px "+({green:"#1ed760",gold:"#f3cc68",purple:"#9b7bff"}[frame]||"#1ed760");
- await refreshUser();
- try{await syncCloudTracks();await syncCloudPlaylists();await syncCloudLibrary()}
- catch(e){console.warn("Облачная синхронизация не завершена:",e);toast("Часть данных пока не синхронизировалась: "+e.message)}
- await refreshUser();await go("home",null,false);
+ user.favorites=user.favorites||[];
+ $("topName").textContent=user.username;
+ $("topAvatar").innerHTML=user.avatar?('<img src="'+fileURL(user.avatar)+'">'):esc(user.username[0].toUpperCase());
+ $("adminNav").classList.toggle("hidden",user.role!=="admin");
+ await renderLibrary();
+ await go("home",null,false);
+ const sessionId=user.id;
+ // Paint the app from IndexedDB first. Cloud sync happens after the interface is usable.
+ (async()=>{
+  const results=await Promise.allSettled([syncCloudTracks(),refreshUser(false)]);
+  if(user?.id!==sessionId)return;
+  if(results[0].status==="fulfilled"){
+   await Promise.allSettled([syncCloudPlaylists(),syncCloudLibrary()]);
+   if(user?.id!==sessionId)return;
+   await renderLibrary();
+   const activePage=page,activeArg=currentPageArg;
+   await render(activePage,activeArg);applyIcons();
+  }else{
+   console.warn("Облачная синхронизация треков не завершена:",results[0].reason);
+  }
+ })();
 }
 
-async function refreshUser(){
+async function refreshUser(strict=true){
  if(!user)return logout();
  try{
   let remote=await apiRequest("/api/me");
   user=await syncLocalUser(remote);
- }catch(e){return logout();}
+ }catch(e){
+  if(strict)return logout();
+  throw e;
+ }
  user.favorites=user.favorites||[];
  $("topName").textContent=user.username;
  $("topAvatar").innerHTML=user.avatar?('<img src="'+fileURL(user.avatar)+'">'):esc(user.username[0].toUpperCase());
@@ -940,7 +999,7 @@ function trackHTML(t,i,own=false){
  return `<div class="track"><span style="color:#aaa">${i+1}</span><img src="${t.cover?fileURL(t.cover):""}" onerror="this.style.visibility='hidden'">
  <div class="track-info" onclick="playTrack(${t.id})"><b>${esc(t.title)}</b><small>${esc(t.artist||"Неизвестный исполнитель")}${t.ownerName?" · "+esc(t.ownerName):""}</small></div>
  <span class="track-time">${fmt(t.duration)}</span><div class="track-actions">
- <button class="icon ${(user.favorites||[]).includes(t.id)?"liked":""}" onclick="like(${t.id})" title="В избранное">${svgIcon("heart",(user.favorites||[]).includes(t.id))}</button>
+ <button class="icon ${(user.favorites||[]).includes(t.id)?"liked":""}" data-like-id="${t.id}" onclick="like(${t.id})" title="В избранное">${svgIcon("heart",(user.favorites||[]).includes(t.id))}</button>
  <button class="icon extra" onclick="playlistMenu(${t.id})" title="Добавить в плейлист">＋</button>
  ${own?`<button class="icon extra" onclick="editTrack(${t.id})" title="Изменить">✎</button><button class="icon extra" onclick="deleteTrack(${t.id})" title="Удалить">×</button>`:""}
  </div></div>`;
@@ -965,14 +1024,12 @@ async function libraryFilter(type,button){
 }
 async function go(p,arg,record=true){
  if(!user)return;
- if(p==="catalog"||p==="library"){
-  try{await syncCloudTracks()}
-  catch(e){console.warn("Общий каталог не удалось обновить:",e);toast("Показываю сохранённые треки. Ошибка связи: "+e.message)}
- }
- if(record&&page!==p){backStack.push({page,arg:undefined});if(backStack.length>40)backStack.shift();forwardStack=[]}
- page=p;
+ if(record&&page!==p){backStack.push({page,arg:currentPageArg});if(backStack.length>40)backStack.shift();forwardStack=[]}
+ page=p;currentPageArg=arg;
+ const navVersion=++viewSequence;
  document.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("active",x.dataset.page===p));
  await render(p,arg);
+ if(navVersion!==viewSequence)return;
  applyIcons();
 }
 async function goBack(){let x=backStack.pop();if(!x)return toast("Нет предыдущей страницы");forwardStack.push({page,arg:null});await go(x.page,x.arg,false)}
@@ -1136,7 +1193,6 @@ async function uploadTrack(){
  const button=$("uploadButton");
  if(!user||!localStorage.getItem(TOKEN_KEY))return toast("Сначала войди в аккаунт Spotidy.");
  if(button?.dataset.uploading==="1")return;
- if(button){button.dataset.uploading="1";button.disabled=true;}
  const file=$("fileAudio")?.files?.[0];
  const title=$("title")?.value.trim(),artist=$("artist")?.value.trim();
  if(!file)return toast("Сначала выбери аудиофайл");
@@ -1145,7 +1201,7 @@ async function uploadTrack(){
  const coverFile=$("coverFile")?.files?.[0];
  if(coverFile&&coverFile.size>5*1024*1024)return toast("Обложка должна быть меньше 5 МБ.");
  const album=$("albumName")?.value.trim()||"";
- if(button){button.disabled=true;button.textContent="Загрузка..."}
+ if(button){button.dataset.uploading="1";button.disabled=true;button.textContent="Загрузка..."}
  let audioUrl="";
  try{
   const probe=new Audio();
@@ -1197,12 +1253,13 @@ async function saveArtist(){
 async function activatePremium(){user.demoPremium=true;user.premium=true;await put("users",user);await go("premium");toast("Premium включён в демо-режиме — оплата не подключена.")}
 async function createPlaylist(){
  const n=prompt("Название плейлиста:");if(!n?.trim())return;
+ const playlist={name:n.trim(),description:"",owner:user.id,trackIds:[],created:Date.now()};
  try{
-  const body={name:n.trim(),description:"",public:true,track_ids:[]};
-  const result=await apiRequest("/api/playlists",{method:"POST",body:JSON.stringify(body)});
-  const playlist={cloudId:result.id,name:n.trim(),description:"",owner:user.id,trackIds:[],created:Date.now()};
-  playlist.id=await add("playlists",playlist);await renderLibrary();
-  toast("Плейлист создан и сохранён в аккаунте.");if(page==="playlists")await go("playlists");
+  playlist.id=await add("playlists",playlist);
+  await renderLibrary();
+  if(page==="playlists")await go("playlists");
+  toast("Плейлист создан.");
+  syncOnePlaylist(playlist).then(()=>put("playlists",playlist)).catch(e=>toast("Плейлист сохранён здесь; облачная синхронизация не удалась: "+e.message));
  }catch(e){toast("Не удалось создать плейлист: "+e.message)}
 }
 async function renamePlaylist(id){
@@ -1227,9 +1284,13 @@ async function playlistMenu(id){
 }
 async function addToPlaylist(pid,tid){
  const p=await get("playlists",pid);if(!p)return;
- p.trackIds=p.trackIds||[];if(!p.trackIds.includes(tid))p.trackIds.push(tid);
- try{await syncOnePlaylist(p);await put("playlists",p);closeModal();toast("Добавлено в плейлист.")}
- catch(e){toast("Не удалось обновить плейлист: "+e.message)}
+ p.trackIds=p.trackIds||[];
+ if(p.trackIds.includes(tid))return toast("Этот трек уже есть в плейлисте");
+ p.trackIds.push(tid);
+ try{
+  await put("playlists",p);closeModal();toast("Добавлено в плейлист.");
+  syncOnePlaylist(p).then(()=>put("playlists",p)).catch(e=>toast("Сохранено локально; облачная синхронизация не удалась: "+e.message));
+ }catch(e){toast("Не удалось сохранить плейлист: "+e.message)}
 }
 
 async function playPlaylist(id){let p=await get("playlists",id);if(p)playIds(p.trackIds||[])}
@@ -1269,10 +1330,15 @@ async function deleteTrack(id){
 
 async function like(id){
  user.favorites=user.favorites||[];
- user.favorites.includes(id)?user.favorites=user.favorites.filter(x=>x!==id):user.favorites.push(id);
+ const liked=user.favorites.includes(id);
+ user.favorites=liked?user.favorites.filter(x=>x!==id):[...user.favorites,id];
+ document.querySelectorAll('[data-like-id="'+id+'"]').forEach(button=>{
+  button.classList.toggle("liked",!liked);
+  button.innerHTML=svgIcon("heart",!liked);
+ });
+ if(current?.id===id)$("pLike").innerHTML=svgIcon("heart",!liked);
  await put("users",user);
- try{await saveCloudLibrary()}catch(e){toast("Избранное осталось локально: "+e.message)}
- if(current?.id===id)$("pLike").innerHTML=svgIcon("heart",user.favorites.includes(id));
+ queueCloudLibrarySave();
  if(page==="favorites")await go("favorites");
 }
 
@@ -1281,15 +1347,31 @@ async function playTrack(id){
  let ts=await tracks();queue=ts.map(t=>t.id);qi=queue.indexOf(Number(id));await loadTrack(id);
 }
 async function loadTrack(id){
- let t=await get("tracks",id);if(!t?.file)return toast("Файл не найден");
+ const requestId=++trackLoadSequence;
+ const t=await get("tracks",id);
+ if(!t)return toast("Трек не найден");
  current=t;audio.pause();
- if(audio.dataset.url)URL.revokeObjectURL(audio.dataset.url);
- audio.dataset.url=URL.createObjectURL(t.file);audio.src=audio.dataset.url;audio.playbackRate=1;
- $("pTitle").textContent=t.title;$("pArtist").textContent=t.artist;
+ $("pTitle").textContent=t.title;$("pArtist").textContent=t.artist||"Spotidy";
  $("pCover").src=t.cover?fileURL(t.cover):"";
  $("pLike").innerHTML=svgIcon("heart",(user.favorites||[]).includes(t.id));
+ updatePlay();
+ let media=t.file||null;
+ if(!media&&t.remoteAudioUrl){
+  $("pArtist").textContent=(t.artist||"Spotidy")+" · подключение...";
+  try{
+   media=cloudAudioCache.get(t.cloudId)||await apiFile(t.remoteAudioUrl);
+   if(requestId!==trackLoadSequence)return;
+   cloudAudioCache.set(t.cloudId,media);
+   while(cloudAudioCache.size>2)cloudAudioCache.delete(cloudAudioCache.keys().next().value);
+  }catch(e){if(requestId===trackLoadSequence)toast("Не удалось загрузить трек: "+e.message);return}
+ }
+ if(requestId!==trackLoadSequence)return;
+ if(!media)return toast("Аудиофайл не найден");
+ if(audio.dataset.url)URL.revokeObjectURL(audio.dataset.url);
+ audio.dataset.url=URL.createObjectURL(media);
+ audio.src=audio.dataset.url;audio.playbackRate=1;
  history.unshift(t.id);history=history.slice(0,50);
- saveCloudLibrary().catch(e=>console.warn("История не синхронизирована:",e));
+ queueCloudLibrarySave();
  audio.play().then(updatePlay).catch(()=>toast("Нажми ▶ для воспроизведения"));
 }
 
@@ -1332,15 +1414,23 @@ function showSleep(){
 }
 function setSleep(min){clearTimeout(sleepTimer);sleepTimer=setTimeout(()=>{audio.pause();toast("Таймер сна остановил музыку")},min*60000);closeModal();toast("Таймер установлен")}
 function clearSleep(){clearTimeout(sleepTimer);sleepTimer=null;closeModal();toast("Таймер отменён")}
-async function searchPage(q){
- let el=$("results");if(!el)return;
- let ts=await tracks(),query=q.toLowerCase();
- let found=ts.filter(t=>(t.title+" "+t.artist+" "+(t.album||"")+" "+(t.genre||"")).toLowerCase().includes(query));
- el.innerHTML=`<div class="section-head"><h2>Треки</h2><span class="sub">${found.length} результатов</span></div><div class="tracks">${found.map((t,i)=>trackHTML(t,i)).join("")||empty("Ничего не найдено","Попробуй изменить запрос.")}</div>`;
+function searchPage(q){
+ clearTimeout(searchTimer);
+ const revision=++searchRevision;
+ searchTimer=setTimeout(async()=>{
+  let el=$("results");if(!el)return;
+  let ts=await tracks(),query=String(q||"").trim().toLowerCase();
+  if(revision!==searchRevision||!$("results"))return;
+  let found=query?ts.filter(t=>(t.title+" "+t.artist+" "+(t.album||"")+" "+(t.genre||"")).toLowerCase().includes(query)):ts;
+  el.innerHTML=`<div class="section-head"><h2>Треки</h2><span class="sub">${found.length} результатов</span></div><div class="tracks">${found.map((t,i)=>trackHTML(t,i)).join("")||empty("Ничего не найдено","Попробуй изменить запрос.")}</div>`;
+ },90);
 }
 function globalSearch(q){
- if(page!=="search")go("search").then(()=>{if($("pageSearch")){$("pageSearch").value=q;searchPage(q)}});
- else searchPage(q);
+ clearTimeout(globalSearchTimer);
+ globalSearchTimer=setTimeout(()=>{
+  if(page!=="search")go("search").then(()=>{if($("pageSearch")){$("pageSearch").value=q;searchPage(q)}});
+  else searchPage(q);
+ },90);
 }
 async function clearHistory(){
  history=[];
