@@ -207,6 +207,149 @@ button{transition:background .16s ease,color .16s ease,transform .16s ease,borde
 @media(max-width:850px){.feature-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:500px){.feature-grid{grid-template-columns:1fr}.karaoke{padding:16px}}
 
+
+/* Spotify-inspired layout refresh */
+:root{--bg:#000;--side:#121212;--panel:#181818;--hover:#282828;--green:#1ed760;--text:#fff;--muted:#b3b3b3;--line:#303030}
+body{font-family:Arial,Helvetica,sans-serif;background:#000}
+.app{grid-template-columns:252px minmax(0,1fr);grid-template-rows:minmax(0,1fr) 90px;gap:8px;padding:8px}
+.side-top,.side-library{border-radius:8px;background:#121212}
+.side-top{padding:18px 12px 14px}
+.logo{font-size:29px;letter-spacing:-1.7px;margin:3px 8px 22px}
+.nav{min-height:44px;border-radius:6px;padding:10px 12px;color:#b3b3b3}
+.nav:hover,.nav.active{color:#fff;background:#ffffff0b}
+.side-library{padding:17px 12px;scrollbar-width:thin}
+.library-head{padding:5px 8px 15px}
+.library-head span{letter-spacing:.1px}
+.library-shortcuts{border-top:1px solid #2a2a2a;margin-top:12px;padding-top:8px}
+.sidebar-more{border-top:1px solid #2a2a2a;margin-top:10px;padding-top:9px}
+.sidebar-more summary{cursor:pointer;list-style:none;color:#b3b3b3;font-size:13px;font-weight:700;padding:10px 9px;display:flex;justify-content:space-between;border-radius:6px}
+.sidebar-more summary::-webkit-details-marker{display:none}
+.sidebar-more summary:hover{color:#fff;background:#ffffff0b}
+.sidebar-more[open] summary span{transform:rotate(180deg)}
+.sidebar-more-links{padding-top:4px}
+.sidebar-more-links .nav{font-weight:500;min-height:38px;padding:8px 10px}
+.main{background:linear-gradient(180deg,#242424 0,#181818 250px,#121212 470px)}
+.topbar{height:72px;padding:0 28px;background:#121212d9}
+.circle{background:#050505;color:#fff}
+.search{width:min(440px,52%)}
+.search input{background:#242424;color:#fff;height:48px}
+.search input::placeholder{color:#aaa}
+.content{padding:26px 30px 70px;max-width:1800px}
+h1{font-size:clamp(25px,3vw,34px);letter-spacing:-.7px}
+h2{font-size:22px;letter-spacing:-.3px}
+.section-head{margin:34px 0 16px}
+.section-head h2{font-size:22px}
+.cards{grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:16px}
+.card{background:#181818;padding:14px;border-radius:8px;transition:background .18s ease,transform .18s ease}
+.card:hover{background:#242424;transform:translateY(-2px)}
+.cover{border-radius:6px;margin-bottom:14px}
+.card b{font-size:14px;line-height:1.35}
+.card small{font-size:12px;line-height:1.45}
+.track{grid-template-columns:30px 48px minmax(0,1fr) 60px auto;padding:9px 10px;min-height:64px}
+.track:hover{background:#ffffff12}
+.track img{width:46px;height:46px}
+.track-info b{font-size:14px;font-weight:500}
+.track-info small{font-size:12px}
+.btn{background:#1ed760;color:#07130b}
+.btn:hover{background:#3be477}
+.btn2{border:1px solid #727272;color:#fff}
+.hero{background:linear-gradient(110deg,#204c30,#14251a);border-radius:10px}
+.home-welcome{display:flex;justify-content:space-between;align-items:end;gap:24px;margin:4px 0 23px}
+.home-welcome h1{margin:9px 0 7px;font-size:clamp(27px,3.2vw,38px)}
+.home-welcome .sub{max-width:650px;margin:0}
+.eyebrow{font-size:10px;font-weight:800;letter-spacing:1.8px;color:#c0c0c0}
+.quick-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.quick-tile{position:relative;display:flex;align-items:center;gap:14px;min-width:0;min-height:76px;padding:0 14px 0 0;text-align:left;background:#ffffff12;color:white;border:0;border-radius:6px;overflow:hidden;font-weight:700}
+.quick-tile:hover{background:#ffffff25}
+.quick-tile>b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.quick-cover{width:76px;height:76px;flex:0 0 76px;display:grid;place-items:center;font-size:27px;font-weight:700;color:white;box-shadow:4px 0 18px #0003}
+.quick-fav{background:linear-gradient(135deg,#4935a7,#b6a5ff)}
+.quick-library{background:linear-gradient(135deg,#294b35,#1ed760)}
+.quick-catalog{background:linear-gradient(135deg,#075b59,#39c8b7)}
+.quick-upload{background:linear-gradient(135deg,#834c20,#f4a45d)}
+.quick-stats{background:linear-gradient(135deg,#402c75,#b18cff)}
+.quick-premium{background:linear-gradient(135deg,#71551c,#e9cf79);color:#241b09}
+.quick-play{position:absolute;right:13px;top:50%;transform:translateY(-40%);width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#1ed760;color:#07130b;box-shadow:0 5px 14px #0005;opacity:0;transition:.16s}
+.quick-play .svg-ico{width:18px;height:18px;stroke:currentColor;stroke-width:2.5}
+.quick-tile:hover .quick-play{opacity:1;transform:translateY(-50%)}
+.empty{padding:46px 14px;background:#ffffff06;border-radius:8px}
+.player{background:#000;border-top:1px solid #252525;padding:8px 18px}
+.play{background:#fff;color:#111}
+.play:hover{background:#e8e8e8}
+.progress input{accent-color:#1ed760}
+.mobile-nav{display:none}
+@media(max-width:1050px){
+ .app{grid-template-columns:220px minmax(0,1fr)}
+ .content{padding-left:22px;padding-right:22px}
+ .quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cards{grid-template-columns:repeat(auto-fill,minmax(145px,1fr))}
+}
+@media(max-width:850px){
+ .app{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 80px;padding:0;gap:0;height:100dvh}
+ .sidebar{display:none}
+ .main{border-radius:0}
+ .topbar{height:62px;padding:0 14px;gap:8px}
+ .topbar .circle{display:none}
+ .search{width:auto;flex:1}
+ .search input{height:43px;padding-top:10px;padding-bottom:10px}
+ .top-actions{margin-left:0}
+ .top-actions .premium-btn{display:none}
+ .profile-btn{padding:3px 8px 3px 3px}
+ .profile-btn #topName{display:none}
+ .content{padding:18px 15px 156px}
+ .home-welcome{align-items:flex-start;flex-direction:column;gap:14px;margin-bottom:19px}
+ .home-welcome h1{font-size:27px}
+ .quick-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .quick-tile{min-height:62px;gap:9px}
+ .quick-cover{width:62px;height:62px;flex-basis:62px;font-size:23px}
+ .quick-tile>b{font-size:12px}
+ .quick-play{display:none}
+ .cards{grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:11px}
+ .card{padding:11px}
+ .section-head{margin:27px 0 13px}
+ .player{grid-column:1;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:80px;padding:6px 10px;gap:8px}
+ .now img{width:43px;height:43px}
+ .now-info b{font-size:12px}
+ .now-info small{font-size:10px}
+ .now .icon{min-width:28px;min-height:28px}
+ .center-player{min-width:0;gap:4px}
+ .controls{gap:7px}
+ .controls .icon{min-width:26px;min-height:28px;padding:3px}
+ .play{width:31px;height:31px;flex-basis:31px}
+ .progress{gap:5px;font-size:9px}
+ .player-right{display:none}
+ .mobile-nav{position:fixed;left:0;right:0;bottom:80px;height:60px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-items:center;gap:0;padding:4px 4px 5px;background:#101010f5;border-top:1px solid #292929;z-index:20}
+ .mobile-nav button{height:50px;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:transparent;color:#a7a7a7;padding:3px 1px}
+ .mobile-nav button.active{color:#fff}
+ .mobile-nav button span{width:21px;height:21px;display:grid;place-items:center;font-size:0!important;margin:0}
+ .mobile-nav button .svg-ico{width:20px;height:20px}
+ .mobile-nav button small{font-size:9px;line-height:1;white-space:nowrap}
+ .track{grid-template-columns:18px 40px minmax(0,1fr) auto;gap:8px;padding:7px 4px;min-height:56px}
+ .track img{width:39px;height:39px}
+ .track-time{display:none}
+ .track-actions .extra{display:none}
+ .track-info b{font-size:12px}
+ .track-info small{font-size:10px}
+ .track-actions .icon{min-width:28px;min-height:28px}
+ .hero{min-height:170px;padding:20px}
+ .hero-art{font-size:54px}
+ .wrapped-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:390px){
+ .mobile-nav button small{font-size:8px}
+ .quick-grid{gap:7px}
+ .quick-tile{gap:7px;padding-right:6px}
+ .quick-cover{width:52px;height:58px;flex-basis:52px}
+ .quick-tile>b{font-size:11px}
+ .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .controls{gap:3px}
+ .controls .icon{min-width:22px}
+ .now-info{max-width:100px}
+}
+@media(hover:none){
+ .card-play{opacity:1}
+}
+
 </style>
 </head>
 <body>
@@ -241,24 +384,29 @@ button{transition:background .16s ease,color .16s ease,transform .16s ease,borde
     <button class="chip" onclick="libraryFilter('album',this)">Альбомы</button>
    </div>
    <div id="libraryItems"></div>
-   <div style="border-top:1px solid #333;margin-top:12px;padding-top:10px">
+   <div class="library-shortcuts">
     <button class="nav" onclick="go('favorites')"><span class="ico">♥</span>Любимые треки</button>
-    <button class="nav" onclick="go('history')"><span class="ico">◷</span>История</button>
-    <button class="nav" onclick="go('wrapped')"><span class="ico">▥</span>Твоя статистика</button>
-    <button class="nav" onclick="go('dj')"><span class="ico">♫</span>AI DJ</button>
-    <button class="nav" onclick="go('radio')"><span class="ico">◉</span>Spotidy Radio</button>
-    <button class="nav" onclick="go('friends')"><span class="ico">♧</span>Друзья</button>
-    <button class="nav" onclick="go('messages')"><span class="ico">✉</span>Сообщения</button>
-    <button class="nav" onclick="go('party')"><span class="ico">◉</span>Listening Party</button>
-    <button class="nav" onclick="go('store')"><span class="ico">✦</span>Магазин</button>
-    <button class="nav" onclick="go('connect')"><span class="ico">▣</span>Connect</button>
     <button class="nav" onclick="go('upload')"><span class="ico">↑</span>Загрузить музыку</button>
-    <button class="nav" onclick="go('profile')"><span class="ico">◉</span>Профиль</button>
-    <button class="nav" onclick="go('premium')"><span class="ico">✦</span>Premium</button>
-    <button class="nav hidden" id="adminNav" onclick="go('admin')"><span class="ico">⚙</span>Админ-панель</button>
-    <button class="nav" onclick="go('settings')"><span class="ico">⚙</span>Настройки</button>
-    <button class="nav" onclick="logout()"><span class="ico">⇥</span>Выйти</button>
    </div>
+   <details class="sidebar-more">
+    <summary>Все разделы <span>⌄</span></summary>
+    <div class="sidebar-more-links">
+     <button class="nav" onclick="go('history')"><span class="ico">◷</span>История</button>
+     <button class="nav" onclick="go('wrapped')"><span class="ico">▥</span>Твоя статистика</button>
+     <button class="nav" onclick="go('dj')"><span class="ico">♫</span>AI DJ</button>
+     <button class="nav" onclick="go('radio')"><span class="ico">◉</span>Spotidy Radio</button>
+     <button class="nav" onclick="go('friends')"><span class="ico">♧</span>Друзья</button>
+     <button class="nav" onclick="go('messages')"><span class="ico">✉</span>Сообщения</button>
+     <button class="nav" onclick="go('party')"><span class="ico">◉</span>Listening Party</button>
+     <button class="nav" onclick="go('store')"><span class="ico">✦</span>Магазин</button>
+     <button class="nav" onclick="go('connect')"><span class="ico">▣</span>Connect</button>
+     <button class="nav" onclick="go('profile')"><span class="ico">◉</span>Профиль</button>
+     <button class="nav" onclick="go('premium')"><span class="ico">✦</span>Premium</button>
+     <button class="nav hidden" id="adminNav" onclick="go('admin')"><span class="ico">⚙</span>Админ-панель</button>
+     <button class="nav" onclick="go('settings')"><span class="ico">⚙</span>Настройки</button>
+     <button class="nav" onclick="logout()"><span class="ico">⇥</span>Выйти</button>
+    </div>
+   </details>
   </div>
  </aside>
 
@@ -275,12 +423,13 @@ button{transition:background .16s ease,color .16s ease,transform .16s ease,borde
   <div class="content" id="content"></div>
  </main>
 
- <nav class="mobile-nav">
-  <button onclick="go('home')"><span>⌂</span>Главная</button>
-  <button onclick="go('search')"><span>⌕</span>Поиск</button>
-  <button onclick="go('library')"><span>▤</span>Библиотека</button>
-  <button onclick="go('premium')"><span>✦</span>Premium</button>
-  <button onclick="go('profile')"><span>◉</span>Профиль</button>
+ <nav class="mobile-nav" aria-label="Основная навигация">
+  <button data-page="home" onclick="go('home')"><span>⌂</span><small>Главная</small></button>
+  <button data-page="search" onclick="go('search')"><span>⌕</span><small>Поиск</small></button>
+  <button data-page="catalog" onclick="go('catalog')"><span>♫</span><small>Каталог</small></button>
+  <button data-page="library" onclick="go('library')"><span>▤</span><small>Медиатека</small></button>
+  <button data-page="favorites" onclick="go('favorites')"><span>♥</span><small>Любимое</small></button>
+  <button data-page="profile" onclick="go('profile')"><span>◉</span><small>Профиль</small></button>
  </nav>
 
  <footer class="player">
@@ -318,6 +467,7 @@ button{transition:background .16s ease,color .16s ease,transform .16s ease,borde
 const ICON_PATHS={
  home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
  search:'<circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/>',
+ catalog:'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
  library:'<path d="M4 5h16M4 10h16M4 15h10M4 20h10"/>',
  heart:'<path d="M20.8 8.8c0 5.2-8.8 11-8.8 11s-8.8-5.8-8.8-11A4.8 4.8 0 0 1 12 6.1a4.8 4.8 0 0 1 8.8 2.7Z"/>',
  history:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -340,7 +490,7 @@ function svgIcon(name,filled=false){let path=ICON_PATHS[name]||ICON_PATHS.librar
 function applyIcons(){
  const map={'⌂':'home','⌕':'search','▤':'library','♥':'heart','◷':'history','↑':'upload','◉':'user','✦':'premium','⚙':'settings','⇥':'logout','▥':'library'};
  document.querySelectorAll('.ico').forEach(el=>{let k=map[el.textContent.trim()];if(k)el.innerHTML=svgIcon(k)});
- document.querySelectorAll('.mobile-nav button').forEach((el,i)=>{let names=['home','search','library','premium','user'];let span=el.querySelector('span');if(span)span.innerHTML=svgIcon(names[i])});
+ document.querySelectorAll('.mobile-nav button').forEach((el,i)=>{let names=['home','search','catalog','library','heart','user'];let span=el.querySelector('span');if(span)span.innerHTML=svgIcon(names[i])});
  let circles=document.querySelectorAll('.topbar .circle');if(circles[0])circles[0].innerHTML=svgIcon('back');if(circles[1])circles[1].innerHTML=svgIcon('forward');
  const ids={shuffleBtn:'shuffle',repeatBtn:'repeat'};
  Object.entries(ids).forEach(([id,n])=>{let el=$(id);if(el)el.innerHTML=svgIcon(n)});
@@ -414,7 +564,7 @@ async function syncCloudTracks(){
  }
 }
 async function refreshCatalog(){
- try{await syncCloudTracks();await go("catalog",null,false);toast("Общий каталог обновлён")}
+ try{await go("catalog",null,false);toast("Общий каталог обновлён")}
  catch(e){toast("Не удалось обновить каталог: "+e.message)}
 }
 
@@ -510,6 +660,10 @@ async function libraryFilter(type,button){
 }
 async function go(p,arg,record=true){
  if(!user)return;
+ if(p==="catalog"){
+  try{await syncCloudTracks()}
+  catch(e){console.warn("Общий каталог не удалось обновить:",e);toast("Показываю сохранённый каталог. Ошибка связи: "+e.message)}
+ }
  if(record&&page!==p){backStack.push({page,arg:undefined});if(backStack.length>40)backStack.shift();forwardStack=[]}
  page=p;
  document.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("active",x.dataset.page===p));
@@ -522,19 +676,22 @@ async function render(p,arg){
  if(p==="home"){
   let ps=(await all("playlists")).filter(x=>x.owner===user.id);
   let latest=ts.slice().sort((a,b)=>b.created-a.created).slice(0,6);
-  c.innerHTML=`<h1 style="margin-bottom:20px">Добро пожаловать, ${esc(user.username)}</h1>
-   <div class="hero"><div><h1>Твоя музыка.<br>Твой Spotidy.</h1><p>Собирай любимые треки, создавай плейлисты и слушай музыку из своей коллекции.</p><button class="btn" onclick="go('upload')">Загрузить музыку</button></div><div class="hero-art">♫</div></div>
-   <div class="quick-grid cards" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">
-    <div class="card" onclick="go('favorites')"><div class="cover">♥</div><b>Любимые треки</b></div>
-    <div class="card" onclick="go('library')"><div class="cover">▤</div><b>Моя библиотека</b></div>
-    <div class="card" onclick="go('wrapped')"><div class="cover wrapped-cover"><span>▥</span></div><b>Твоя статистика</b><small>Музыкальные итоги</small></div>
-    <div class="card" onclick="go('premium')"><div class="cover">✦</div><b>Spotidy Premium</b></div>
+  let community=ts.slice().sort((a,b)=>b.created-a.created).slice(0,8);
+  c.innerHTML=`<div class="home-welcome"><div><div class="eyebrow">SPOTIDY • YOUR MUSIC</div><h1>Хорошего прослушивания, ${esc(user.username)}</h1><p class="sub">Находи новые треки, собирай любимую музыку и слушай вместе с сообществом.</p></div><button class="btn" onclick="go('catalog')">Открыть каталог</button></div>
+   <div class="quick-grid">
+    <button class="quick-tile" onclick="go('favorites')"><span class="quick-cover quick-fav">♥</span><b>Любимые треки</b><span class="quick-play">${svgIcon("play")}</span></button>
+    <button class="quick-tile" onclick="go('library')"><span class="quick-cover quick-library">▤</span><b>Моя медиатека</b><span class="quick-play">${svgIcon("play")}</span></button>
+    <button class="quick-tile" onclick="go('catalog')"><span class="quick-cover quick-catalog">♫</span><b>Общий каталог</b><span class="quick-play">${svgIcon("play")}</span></button>
+    <button class="quick-tile" onclick="go('upload')"><span class="quick-cover quick-upload">↑</span><b>Добавить музыку</b><span class="quick-play">${svgIcon("play")}</span></button>
+    <button class="quick-tile" onclick="go('wrapped')"><span class="quick-cover quick-stats">▥</span><b>Моя статистика</b><span class="quick-play">${svgIcon("play")}</span></button>
+    <button class="quick-tile" onclick="go('premium')"><span class="quick-cover quick-premium">✦</span><b>Spotidy Premium</b><span class="quick-play">${svgIcon("play")}</span></button>
    </div>
-   <div class="section-head"><h2>Недавно добавленные</h2><button onclick="go('library')">Показать всё</button></div>
-   <div class="cards">${latest.map(card).join("")||empty("Пока нет музыки","Загрузи первый трек.")}</div>
+   <div class="section-head"><h2>Недавно добавленные</h2><button onclick="go('catalog')">Смотреть всё</button></div>
+   <div class="cards">${latest.map(card).join("")||empty("Пока нет музыки","Загрузи первый трек или открой общий каталог.")}</div>
    <div class="section-head"><h2>Твои плейлисты</h2><button onclick="createPlaylist()">＋ Создать</button></div>
    <div class="cards">${ps.map(p=>`<div class="card" onclick="go('playlist',${p.id})"><div class="cover">♫</div><b>${esc(p.name)}</b><small>${(p.trackIds||[]).length} треков</small></div>`).join("")||empty("Нет плейлистов","Создай свой первый плейлист.")}</div>
-   <div class="section-head"><h2>Все треки сообщества</h2><button onclick="go('catalog')">Открыть каталог</button></div><div class="tracks">${ts.slice(0,10).map(trackHTML).join("")||empty("Каталог пуст","Загрузи свою музыку или вернись позже.")}</div>`;
+   <div class="section-head"><h2>В музыке сообщества</h2><button onclick="go('catalog')">Открыть общий каталог</button></div>
+   <div class="tracks">${community.map((t,i)=>trackHTML(t,i)).join("")||empty("Каталог пока пуст","Загрузи первый трек — он станет доступен всем пользователям.")}</div>`;
  }else if(p==="catalog"){
   let sorted=ts.slice().sort((a,b)=>b.created-a.created);
   c.innerHTML=`<div class="section-head"><div><h1>Общий каталог</h1><p class="sub">Музыка, которую загрузили пользователи Spotidy.</p></div><button class="btn2" onclick="refreshCatalog()">↻ Обновить</button></div><div class="tracks">${sorted.map((t,i)=>trackHTML(t,i,t.owner===user.id)).join("")||empty("Пока нет опубликованных треков","Загрузи свою музыку, чтобы она появилась здесь.")}</div>`;
@@ -658,9 +815,9 @@ async function uploadTrack(){
  let file=$("fileAudio").files[0],title=$("title").value.trim(),artist=$("artist").value.trim();
  if(!file)return toast("Выбери аудиофайл");
  if(!title||!artist)return toast("Заполни название и исполнителя");
- if(file.size>100*1024*1024)return toast("Файл слишком большой. Максимум 100 МБ.");
+ if(file.size>25*1024*1024)return toast("Файл слишком большой. Максимум 25 МБ.");
  let coverFile=$("coverFile").files[0];
- if(coverFile&&coverFile.size>10*1024*1024)return toast("Обложка должна быть меньше 10 МБ.");
+ if(coverFile&&coverFile.size>5*1024*1024)return toast("Обложка должна быть меньше 5 МБ.");
  let album=$("albumName").value.trim();
  try{
   let probe=new Audio(URL.createObjectURL(file));
@@ -673,7 +830,7 @@ async function uploadTrack(){
   let t={cloudId:result.id,owner:user.id,ownerName:user.username,file,title,artist,cover:coverFile||null,album,genre:meta.genre,lyrics:meta.lyrics,duration,status:"approved",created:Date.now()};
   await add("tracks",t);
   if(album){let albums=await all("albums");if(!albums.some(x=>x.name===album&&x.artist===artist))await add("albums",{name:album,artist,cover:coverFile||null,owner:user.id})}
-  toast("Трек загружен на общий сервер Spotidy!");await go("library");
+  toast("Трек опубликован для всех пользователей Spotidy!");await go("catalog");
  }catch(e){toast("Не удалось загрузить трек: "+e.message)}
 }
 async function saveProfile(){
