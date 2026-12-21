@@ -539,8 +539,8 @@ def public_track_cover(track_id: str):
     )
 
 @app.get("/api/public/tracks/{track_id}/audio")
-def public_track_audio(track_id: str):
-    # Approved catalog tracks are public; let the browser audio element stream them directly.
+def public_track_audio(track_id: str, range_header: Optional[str] = Header(default=None, alias="Range")):
+    # Approved catalog tracks are public; support HTTP byte ranges for fast start and seeking.
     with db_conn() as conn:
         x = conn.execute(
             "SELECT audio_data,audio_type FROM tracks WHERE id=%s AND approved=TRUE",
@@ -548,10 +548,41 @@ def public_track_audio(track_id: str):
         ).fetchone()
     if not x:
         raise HTTPException(404, "Трек не найден")
+
+    data = bytes(x["audio_data"])
+    total = len(data)
+    start, end = 0, total - 1
+    status_code = 200
+    headers = {
+        "Accept-Ranges": "bytes",
+        "Cache-Control": "public, max-age=3600",
+        "Content-Length": str(total),
+    }
+    if range_header:
+        import re
+        match = re.fullmatch(r"bytes=(\\d*)-(\\d*)", range_header.strip())
+        if not match or (not match.group(1) and not match.group(2)):
+            raise HTTPException(416, "Некорректный диапазон", headers={"Content-Range": f"bytes */{total}"})
+        first, last = match.groups()
+        if not first:
+            suffix = int(last)
+            if suffix <= 0:
+                raise HTTPException(416, "Некорректный диапазон", headers={"Content-Range": f"bytes */{total}"})
+            start = max(total - suffix, 0)
+        else:
+            start = int(first)
+        end = min(int(last), total - 1) if last else total - 1
+        if start >= total or start > end:
+            raise HTTPException(416, "Диапазон вне файла", headers={"Content-Range": f"bytes */{total}"})
+        headers["Content-Range"] = f"bytes {start}-{end}/{total}"
+        headers["Content-Length"] = str(end - start + 1)
+        status_code = 206
+
     return StreamingResponse(
-        iter([bytes(x["audio_data"])]),
+        iter([data[start:end + 1]]),
+        status_code=status_code,
         media_type=x["audio_type"] or "audio/mpeg",
-        headers={"Cache-Control": "public, max-age=3600"}
+        headers=headers,
     )
 
 @app.get("/api/rooms")
