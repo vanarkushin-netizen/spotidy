@@ -891,14 +891,17 @@ async function syncCloudLibrary(){
 }
 
 async function refreshCatalog(){
+ const button=document.querySelector('[onclick="refreshCatalog()"]');
  try{
-  const button=document.querySelector('[onclick="refreshCatalog()"]');
   if(button){button.disabled=true;button.textContent="Обновление..."}
   await syncCloudTracksOnce();
-  await go("catalog",null,false);
+  page="catalog";currentPageArg=null;
+  const version=++viewSequence;
+  await render("catalog",null);
+  if(version===viewSequence)applyIcons();
   toast("Общий каталог обновлён");
  }catch(e){toast("Не удалось обновить каталог: "+e.message)}
- finally{const button=document.querySelector('[onclick="refreshCatalog()"]');if(button){button.disabled=false;button.textContent="↻ Обновить"}}
+ finally{if(button){button.disabled=false;button.textContent="↻ Обновить"}}
 }
 
 async function syncLocalUser(remote){
