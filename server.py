@@ -162,6 +162,13 @@ class LibraryStateBody(BaseModel):
     favorite_ids: list[str] = Field(default_factory=list, max_length=1000)
     history_ids: list[str] = Field(default_factory=list, max_length=200)
 
+class AdminUserUpdate(BaseModel):
+    premium: Optional[bool] = None
+    blocked: Optional[bool] = None
+
+class AdminTrackUpdate(BaseModel):
+    approved: bool
+
 class TrackMeta(BaseModel):
     title: str = Field(min_length=1, max_length=120)
     artist: str = Field(min_length=1, max_length=120)
@@ -266,6 +273,68 @@ def save_my_library(body: LibraryStateBody, u=Depends(current_user)):
             (u["id"], Jsonb(favorite_ids), Jsonb(history_ids), int(time.time()))
         )
     return {"ok": True, "favorite_ids": favorite_ids, "history_ids": history_ids}
+
+def require_owner(u):
+    if u.get("role") != "owner":
+        raise HTTPException(403, "Только владелец Spotidy может выполнять это действие")
+    return u
+
+@app.get("/api/admin/overview")
+def admin_overview(u=Depends(current_user)):
+    require_owner(u)
+    with db_conn() as conn:
+        users = conn.execute("SELECT * FROM users ORDER BY created DESC").fetchall()
+        tracks = conn.execute("""SELECT t.id,t.owner_id,u.username AS owner_name,t.title,t.artist,
+            t.approved,t.created FROM tracks t JOIN users u ON u.id=t.owner_id ORDER BY t.created DESC""").fetchall()
+    return {
+        "users": [public_user(x) | {"blocked": bool(x["blocked"])} for x in users],
+        "tracks": [{"id":x["id"],"owner_id":x["owner_id"],"owner_name":x["owner_name"],"title":x["title"],"artist":x["artist"],"approved":bool(x["approved"]),"created":x["created"]} for x in tracks]
+    }
+
+@app.put("/api/admin/users/{user_id}")
+def admin_update_user(user_id: str, body: AdminUserUpdate, u=Depends(current_user)):
+    require_owner(u)
+    if body.premium is None and body.blocked is None:
+        raise HTTPException(400, "Нет изменений для сохранения")
+    with db_conn() as conn:
+        updated = conn.execute(
+            """UPDATE users SET premium=COALESCE(%s,premium), blocked=COALESCE(%s,blocked)
+               WHERE id=%s RETURNING *""",
+            (body.premium,body.blocked,user_id)
+        ).fetchone()
+    if not updated:
+        raise HTTPException(404, "Пользователь не найден")
+    return public_user(updated) | {"blocked": bool(updated["blocked"])}
+
+@app.put("/api/admin/tracks/{track_id}")
+def admin_update_track(track_id: str, body: AdminTrackUpdate, u=Depends(current_user)):
+    require_owner(u)
+    with db_conn() as conn:
+        cur = conn.execute("UPDATE tracks SET approved=%s WHERE id=%s", (body.approved,track_id))
+        if cur.rowcount == 0:
+            raise HTTPException(404, "Трек не найден")
+    return {"ok": True}
+
+@app.delete("/api/admin/tracks/{track_id}")
+def admin_delete_track(track_id: str, u=Depends(current_user)):
+    require_owner(u)
+    with db_conn() as conn:
+        cur = conn.execute("DELETE FROM tracks WHERE id=%s", (track_id,))
+        if cur.rowcount == 0:
+            raise HTTPException(404, "Трек не найден")
+        conn.execute(
+            """UPDATE playlists SET track_ids=COALESCE(
+               (SELECT jsonb_agg(v) FROM jsonb_array_elements_text(track_ids) AS x(v) WHERE v<>%s),
+               '[]'::jsonb)""", (track_id,)
+        )
+        conn.execute(
+            """UPDATE user_library SET favorite_ids=COALESCE(
+               (SELECT jsonb_agg(v) FROM jsonb_array_elements_text(favorite_ids) AS x(v) WHERE v<>%s),
+               '[]'::jsonb), history_ids=COALESCE(
+               (SELECT jsonb_agg(v) FROM jsonb_array_elements_text(history_ids) AS x(v) WHERE v<>%s),
+               '[]'::jsonb)""", (track_id,track_id)
+        )
+    return {"ok": True}
 
 @app.get("/api/users")
 def list_users(u=Depends(current_user)):
