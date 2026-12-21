@@ -1,7 +1,7 @@
 import os, secrets, hashlib, hmac, base64, json, time, uuid
 from contextlib import contextmanager
 from typing import Optional
-from fastapi import FastAPI, HTTPException, Depends, Header, UploadFile, File
+from fastapi import FastAPI, HTTPException, Depends, Header, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse, FileResponse
 from pathlib import Path
@@ -25,6 +25,15 @@ def init_db():
             id TEXT PRIMARY KEY, username TEXT NOT NULL, username_lower TEXT UNIQUE NOT NULL,
             password_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'user', premium BOOLEAN NOT NULL DEFAULT FALSE,
             bio TEXT NOT NULL DEFAULT '', avatar TEXT, blocked BOOLEAN NOT NULL DEFAULT FALSE, created BIGINT NOT NULL
+        )""",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS banner TEXT",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS artist_name TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS artist_bio TEXT NOT NULL DEFAULT ''",
+        """CREATE TABLE IF NOT EXISTS user_library (
+            user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+            favorite_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+            history_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+            updated BIGINT NOT NULL DEFAULT 0
         )""",
         """CREATE TABLE IF NOT EXISTS tracks (
             id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id), title TEXT NOT NULL,
@@ -125,7 +134,7 @@ def current_user(authorization: Optional[str] = Header(default=None)):
     return row
 
 def public_user(x):
-    return {"id":x["id"],"username":x["username"],"role":x.get("role","user"),"premium":bool(x.get("premium",False)),"bio":x.get("bio",""),"avatar":x.get("avatar"),"created":x.get("created",0)}
+    return {"id":x["id"],"username":x["username"],"role":x.get("role","user"),"premium":bool(x.get("premium",False)),"bio":x.get("bio",""),"avatar":x.get("avatar"),"banner":x.get("banner"),"artist_name":x.get("artist_name",""),"artist_bio":x.get("artist_bio",""),"created":x.get("created",0)}
 
 class AuthBody(BaseModel):
     username: str = Field(min_length=3, max_length=24)
@@ -140,7 +149,18 @@ class PlaylistBody(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     description: str = Field(default="", max_length=500)
     public: bool = True
-    track_ids: list[str] = []
+    track_ids: list[str] = Field(default_factory=list)
+
+class ProfileBody(BaseModel):
+    bio: str = Field(default="", max_length=2000)
+    avatar: Optional[str] = Field(default=None, max_length=3200000)
+    banner: Optional[str] = Field(default=None, max_length=3200000)
+    artist_name: str = Field(default="", max_length=80)
+    artist_bio: str = Field(default="", max_length=1000)
+
+class LibraryStateBody(BaseModel):
+    favorite_ids: list[str] = Field(default_factory=list, max_length=1000)
+    history_ids: list[str] = Field(default_factory=list, max_length=200)
 
 class TrackMeta(BaseModel):
     title: str = Field(min_length=1, max_length=120)
@@ -203,6 +223,49 @@ def login(body: AuthBody):
 @app.get("/api/me")
 def me(u=Depends(current_user)):
     return public_user(u)
+
+@app.put("/api/me/profile")
+def update_profile(body: ProfileBody, u=Depends(current_user)):
+    for image_value in (body.avatar, body.banner):
+        if image_value and not image_value.startswith("data:image/"):
+            raise HTTPException(400, "Изображение должно быть в формате image data URL")
+    with db_conn() as conn:
+        conn.execute(
+            """UPDATE users SET bio=%s, avatar=COALESCE(NULLIF(%s,''),avatar),
+               banner=COALESCE(NULLIF(%s,''),banner), artist_name=%s, artist_bio=%s WHERE id=%s""",
+            (body.bio, body.avatar, body.banner, body.artist_name, body.artist_bio, u["id"])
+        )
+        updated = conn.execute("SELECT * FROM users WHERE id=%s", (u["id"],)).fetchone()
+    return public_user(updated)
+
+@app.get("/api/me/library")
+def get_my_library(u=Depends(current_user)):
+    with db_conn() as conn:
+        row = conn.execute("SELECT favorite_ids,history_ids FROM user_library WHERE user_id=%s", (u["id"],)).fetchone()
+    if not row:
+        return {"favorite_ids": [], "history_ids": []}
+    return {"favorite_ids": row["favorite_ids"] or [], "history_ids": row["history_ids"] or []}
+
+@app.put("/api/me/library")
+def save_my_library(body: LibraryStateBody, u=Depends(current_user)):
+    favorite_ids = list(dict.fromkeys(body.favorite_ids))[:1000]
+    history_ids = list(dict.fromkeys(body.history_ids))[:200]
+    with db_conn() as conn:
+        valid = conn.execute(
+            "SELECT id FROM tracks WHERE approved=TRUE AND id = ANY(%s)",
+            (list(set(favorite_ids + history_ids)),)
+        ).fetchall()
+        allowed = {row["id"] for row in valid}
+        favorite_ids = [x for x in favorite_ids if x in allowed]
+        history_ids = [x for x in history_ids if x in allowed]
+        conn.execute(
+            """INSERT INTO user_library(user_id,favorite_ids,history_ids,updated)
+               VALUES(%s,%s,%s,%s)
+               ON CONFLICT(user_id) DO UPDATE SET favorite_ids=EXCLUDED.favorite_ids,
+               history_ids=EXCLUDED.history_ids, updated=EXCLUDED.updated""",
+            (u["id"], Jsonb(favorite_ids), Jsonb(history_ids), int(time.time()))
+        )
+    return {"ok": True, "favorite_ids": favorite_ids, "history_ids": history_ids}
 
 @app.get("/api/users")
 def list_users(u=Depends(current_user)):
@@ -293,14 +356,22 @@ def delete_playlist(playlist_id: str, u=Depends(current_user)):
     return {"ok":True}
 
 @app.post("/api/tracks")
-async def upload_track(meta: str, audio: UploadFile=File(...), cover: Optional[UploadFile]=File(None), u=Depends(current_user)):
+async def upload_track(meta: str = Form(...), audio: UploadFile=File(...), cover: Optional[UploadFile]=File(None), u=Depends(current_user)):
     try:
         data = TrackMeta(**json.loads(meta))
     except Exception:
         raise HTTPException(400, "Некорректные данные трека")
     allowed = {"audio/mpeg","audio/mp3","audio/mp4","audio/aac","audio/ogg","audio/wav","audio/x-wav","audio/flac","audio/webm"}
-    if audio.content_type not in allowed:
-        raise HTTPException(415, "Неподдерживаемый формат аудио")
+    extension_types = {
+        ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".mp4": "audio/mp4",
+        ".aac": "audio/aac", ".ogg": "audio/ogg", ".oga": "audio/ogg",
+        ".wav": "audio/wav", ".flac": "audio/flac", ".webm": "audio/webm"
+    }
+    audio_type = (audio.content_type or "").lower()
+    if audio_type not in allowed:
+        audio_type = extension_types.get(Path(audio.filename or "").suffix.lower(), "")
+    if audio_type not in allowed:
+        raise HTTPException(415, "Неподдерживаемый формат аудио. Используй MP3, M4A, AAC, OGG, WAV или FLAC.")
     raw = await audio.read(25*1024*1024+1)
     if len(raw) > 25*1024*1024:
         raise HTTPException(413, "Максимальный размер аудио — 25 МБ")
@@ -310,12 +381,49 @@ async def upload_track(meta: str, audio: UploadFile=File(...), cover: Optional[U
         if len(cover_raw) > 5*1024*1024:
             raise HTTPException(413, "Обложка слишком большая")
         cover_type = cover.content_type or "image/jpeg"
+        if not cover_type.startswith("image/"):
+            raise HTTPException(415, "Файл обложки должен быть изображением")
     tid = str(uuid.uuid4())
     with db_conn() as conn:
         conn.execute("""INSERT INTO tracks(id,owner_id,title,artist,album,genre,lyrics,duration,audio_data,audio_type,cover_data,cover_type,created,approved)
             VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,TRUE)""",
-            (tid,u["id"],data.title,data.artist,data.album,data.genre,data.lyrics,data.duration,raw,audio.content_type or "audio/mpeg",cover_raw,cover_type,int(time.time())))
+            (tid,u["id"],data.title,data.artist,data.album,data.genre,data.lyrics,data.duration,raw,audio_type,cover_raw,cover_type,int(time.time())))
     return {"id":tid,"ok":True}
+
+@app.put("/api/tracks/{track_id}")
+def update_track(track_id: str, body: TrackMeta, u=Depends(current_user)):
+    with db_conn() as conn:
+        cur = conn.execute(
+            """UPDATE tracks SET title=%s,artist=%s,album=%s,genre=%s,lyrics=%s,duration=%s
+               WHERE id=%s AND owner_id=%s""",
+            (body.title,body.artist,body.album,body.genre,body.lyrics,body.duration,track_id,u["id"])
+        )
+        if cur.rowcount == 0:
+            raise HTTPException(404, "Трек не найден или нет прав")
+    return {"ok": True}
+
+@app.delete("/api/tracks/{track_id}")
+def delete_track(track_id: str, u=Depends(current_user)):
+    with db_conn() as conn:
+        cur = conn.execute("DELETE FROM tracks WHERE id=%s AND owner_id=%s", (track_id,u["id"]))
+        if cur.rowcount == 0:
+            raise HTTPException(404, "Трек не найден или нет прав")
+        conn.execute(
+            """UPDATE playlists SET track_ids=COALESCE(
+               (SELECT jsonb_agg(v) FROM jsonb_array_elements_text(track_ids) AS x(v) WHERE v<>%s),
+               '[]'::jsonb)""",
+            (track_id,)
+        )
+        conn.execute(
+            """UPDATE user_library SET favorite_ids=COALESCE(
+               (SELECT jsonb_agg(v) FROM jsonb_array_elements_text(favorite_ids) AS x(v) WHERE v<>%s),
+               '[]'::jsonb),
+               history_ids=COALESCE(
+               (SELECT jsonb_agg(v) FROM jsonb_array_elements_text(history_ids) AS x(v) WHERE v<>%s),
+               '[]'::jsonb)""",
+            (track_id,track_id)
+        )
+    return {"ok": True}
 
 @app.get("/api/tracks")
 def list_tracks(u=Depends(current_user)):
@@ -368,6 +476,12 @@ def join_room(code: str, u=Depends(current_user)):
         if not r:
             raise HTTPException(404, "Комната не найдена")
         conn.execute("INSERT INTO room_members(code,user_id,joined) VALUES(%s,%s,%s) ON CONFLICT DO NOTHING", (code,u["id"],int(time.time())))
+    return {"ok":True}
+
+@app.delete("/api/rooms/{code}/members/me")
+def leave_room(code: str, u=Depends(current_user)):
+    with db_conn() as conn:
+        conn.execute("DELETE FROM room_members WHERE code=%s AND user_id=%s", (code.upper(),u["id"]))
     return {"ok":True}
 
 @app.delete("/api/rooms/{code}")
