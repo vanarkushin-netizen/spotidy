@@ -601,11 +601,15 @@ async function render(p,arg){
   let genres=[...new Set(ts.map(t=>t.genre).filter(Boolean))];
   c.innerHTML=`<h1>Spotidy Radio</h1><p class="sub">Создай радиостанцию на основе жанра и слушай случайную последовательность треков из своей библиотеки.</p><div class="feature-grid">${(genres.length?genres:["Все жанры"]).map(g=>`<div class="feature-card"><div class="feature-icon">◉</div><h3>${esc(g)}</h3><p>Радио из твоей коллекции</p><button class="btn" onclick="startRadio('${esc(g).replace(/'/g,"&#39;")}')">Слушать радио</button></div>`).join("")}</div>`;
  }else if(p==="friends"){
-  let friends=getSocial("friends",[]);
-  c.innerHTML=`<h1>Друзья</h1><p class="sub">Локальный список друзей на этом устройстве. Для настоящих подписок между пользователями потребуется сервер.</p><div class="panel"><div class="row"><div class="field"><label>Имя друга</label><input id="friendName" placeholder="Например, Alex"></div><button class="btn" style="align-self:end;margin-bottom:13px" onclick="addFriend()">Добавить</button></div></div><div class="section-head"><h2>Твои друзья</h2></div>${friends.map((f,i)=>`<div class="friend-row"><div class="friend-avatar">${esc((f.name||"?")[0].toUpperCase())}</div><div style="flex:1"><b>${esc(f.name)}</b><small class="sub" style="display:block">Профиль Spotidy</small></div><button class="btn2" onclick="openFriendChat(${i})">Написать</button><button class="icon" onclick="removeFriend(${i})" title="Удалить">×</button></div>`).join("")||empty("Пока нет друзей","Добавь имя друга, чтобы создать локальную карточку.")}<div class="section-head"><h2>Музыкальная активность</h2></div><div class="activity-item">🎧 ${esc(user.username)} слушает Spotidy<small>Твоя активность видна только в этом браузере.</small></div>`;
+  let friends=[];
+  try{friends=await apiRequest("/api/friends")}catch(e){c.innerHTML=empty("Не удалось загрузить друзей",esc(e.message));return}
+  window.spotidyFriends=friends;
+  c.innerHTML='<h1>Друзья</h1><p class="sub">Список друзей синхронизируется через сервер Spotidy.</p><div class="panel"><div class="row"><div class="field"><label>Имя пользователя Spotidy</label><input id="friendName" placeholder="Например, Alex"></div><button class="btn" style="align-self:end;margin-bottom:13px" onclick="addFriend()">Добавить</button></div></div><div class="section-head"><h2>Твои друзья</h2></div>'+ (friends.map((f,i)=>'<div class="friend-row"><div class="friend-avatar">'+esc(f.username[0].toUpperCase())+'</div><div style="flex:1"><b>'+esc(f.username)+'</b><small class="sub" style="display:block">Пользователь Spotidy</small></div><button class="btn2" onclick="openFriendChat('+i+')">Написать</button><button class="icon" onclick="removeFriend('+i+')" title="Удалить">×</button></div>').join("")||empty("Пока нет друзей","Добавь пользователя по его имени."))+'<div class="section-head"><h2>Музыкальная активность</h2></div><div class="activity-item">🎧 '+esc(user.username)+' слушает Spotidy<small>Профиль подключён к общему серверу.</small></div>';
  }else if(p==="messages"){
-  let chats=getSocial("chats",{}),names=Object.keys(chats);
-  c.innerHTML=`<h1>Сообщения</h1><p class="sub">Демо-чат хранится локально в этом браузере и не отправляет сообщения другим людям.</p><div class="panel"><div class="field"><label>Собеседник</label><input id="chatName" placeholder="Имя пользователя"></div><div class="field"><label>Сообщение</label><input id="chatText" placeholder="Напиши сообщение..."></div><button class="btn" onclick="sendLocalMessage()">Отправить</button></div>${names.map(n=>`<div class="chat-row"><div class="friend-avatar">${esc(n[0]?.toUpperCase()||"?")}</div><div style="flex:1"><b>${esc(n)}</b><small class="sub" style="display:block">${(chats[n]||[]).length} сообщений</small></div><button class="btn2" onclick="showLocalChat('${esc(n).replace(/'/g,"&#39;")}')">Открыть</button></div>`).join("")||empty("Нет сообщений","Создай первое локальное сообщение.")}`;
+  let people=[];
+  try{people=await apiRequest("/api/users")}catch(e){c.innerHTML=empty("Не удалось загрузить пользователей",esc(e.message));return}
+  people=people.filter(x=>x.id!==user.cloudId);
+  c.innerHTML='<h1>Сообщения</h1><p class="sub">Личные сообщения между аккаунтами Spotidy.</p><div class="panel"><div class="field"><label>Имя пользователя</label><input id="chatName" placeholder="Кому написать"></div><div class="field"><label>Сообщение</label><input id="chatText" placeholder="Напиши сообщение..."></div><button class="btn" onclick="sendLocalMessage()">Отправить</button></div><div class="section-head"><h2>Пользователи Spotidy</h2></div>'+(people.map(p=>'<div class="chat-row"><div class="friend-avatar">'+esc(p.username[0].toUpperCase())+'</div><div style="flex:1"><b>'+esc(p.username)+'</b><small class="sub" style="display:block">'+(p.role==="owner"?"Владелец":"Пользователь")+'</small></div><button class="btn2" onclick="showLocalChat('+JSON.stringify(p.username).replace(/</g,"\\\\u003c")+')">Открыть чат</button></div>').join("")||empty("Пока нет других пользователей","Когда зарегистрируются другие люди, они появятся здесь."));
  }else if(p==="party"){
   let room=getSocial("party",null);
   c.innerHTML=`<div class="hero"><div><p class="eyebrow">LISTENING PARTY</p><h1>Слушаем вместе</h1><p>Создай демонстрационную комнату для совместного прослушивания.</p><button class="btn" onclick="createParty()">Создать комнату</button></div><div class="hero-art">♫</div></div>${room?`<div class="panel"><h2>Комната активна</h2><p class="sub">Код комнаты: <b>${esc(room.code)}</b></p><p class="sub">Сейчас играет: ${esc(current?.title||"ожидание трека")}</p><button class="btn2" onclick="copyPartyCode()">Скопировать код</button><button class="danger" onclick="leaveParty()">Закрыть комнату</button></div>`:""}<p class="sub">Пока комната работает как локальный прототип. Реальная синхронизация участников требует серверной части.</p>`;
@@ -813,11 +817,37 @@ async function startRadio(genre){
  if(!list.length)return toast("В этом жанре пока нет треков");
  await playIds(list.map(t=>t.id));toast("Spotidy Radio запущено");
 }
-function addFriend(){let n=$("friendName")?.value.trim();if(!n)return toast("Введи имя друга");let a=getSocial("friends",[]);if(a.some(x=>x.name.toLowerCase()===n.toLowerCase()))return toast("Такой друг уже добавлен");a.push({name:n});setSocial("friends",a);go("friends")}
-function removeFriend(i){let a=getSocial("friends",[]);a.splice(i,1);setSocial("friends",a);go("friends")}
-function openFriendChat(i){let a=getSocial("friends",[]);let f=a[i];if(f){$("chatName")&&($("chatName").value=f.name);go("messages")}}
-function sendLocalMessage(){let n=$("chatName")?.value.trim(),v=$("chatText")?.value.trim();if(!n||!v)return toast("Заполни имя и сообщение");let c=getSocial("chats",{});c[n]=c[n]||[];c[n].push({text:v,from:user.username,at:Date.now()});setSocial("chats",c);go("messages");toast("Сообщение сохранено локально")}
-function showLocalChat(name){let c=getSocial("chats",{}),items=c[name]||[];showModal("<h2>"+esc(name)+"</h2>"+items.map(x=>'<div class="panel"><b>'+esc(x.from)+'</b><p>'+esc(x.text)+'</p><small class="sub">'+new Date(x.at).toLocaleString()+'</small></div>').join("")||empty("Нет сообщений","")+'<button class="btn2" onclick="closeModal()">Закрыть</button>')}
+async function addFriend(){
+ let n=$("friendName")?.value.trim();if(!n)return toast("Введи имя друга");
+ try{await apiRequest("/api/friends/"+encodeURIComponent(n),{method:"POST"});toast("Друг добавлен!");await go("friends")}
+ catch(e){toast(e.message)}
+}
+async function removeFriend(i){
+ let f=(window.spotidyFriends||[])[i];if(!f)return;
+ try{await apiRequest("/api/friends/"+encodeURIComponent(f.username),{method:"DELETE"});toast("Друг удалён");await go("friends")}
+ catch(e){toast(e.message)}
+}
+function openFriendChat(i){
+ let f=(window.spotidyFriends||[])[i];if(f){$("chatName")&&($("chatName").value=f.username);go("messages")}
+}
+async function sendLocalMessage(){
+ let n=$("chatName")?.value.trim(),v=$("chatText")?.value.trim();
+ if(!n||!v)return toast("Заполни имя и сообщение");
+ try{await apiRequest("/api/messages",{method:"POST",body:JSON.stringify({recipient:n,body:v})});$("chatText").value="";toast("Сообщение отправлено");await showLocalChat(n)}
+ catch(e){toast(e.message)}
+}
+async function showLocalChat(name){
+ try{
+  let items=await apiRequest("/api/messages/"+encodeURIComponent(name));
+  let html=items.map(x=>'<div class="panel"><b>'+esc(x.sender)+'</b><p>'+esc(x.body)+'</p><small class="sub">'+new Date(x.created*1000).toLocaleString()+'</small></div>').join("");
+  showModal('<h2>Чат с '+esc(name)+'</h2>'+(html||empty("Нет сообщений","Напиши первое сообщение."))+'<div class="field"><input id="modalChatText" placeholder="Сообщение..."></div><button class="btn" onclick="sendModalMessage('+JSON.stringify(name).replace(/</g,"\\\\u003c")+')">Отправить</button><button class="btn2" onclick="closeModal()">Закрыть</button>');
+ }catch(e){toast(e.message)}
+}
+async function sendModalMessage(name){
+ let v=$("modalChatText")?.value.trim();if(!v)return toast("Напиши сообщение");
+ try{await apiRequest("/api/messages",{method:"POST",body:JSON.stringify({recipient:name,body:v})});await showLocalChat(name)}
+ catch(e){toast(e.message)}
+}
 function createParty(){let code=Math.random().toString(36).slice(2,8).toUpperCase();setSocial("party",{code,created:Date.now()});go("party");toast("Демо-комната создана")}
 function copyPartyCode(){let r=getSocial("party",null);if(r)navigator.clipboard?.writeText(r.code).then(()=>toast("Код скопирован")).catch(()=>toast("Код комнаты: "+r.code))}
 function leaveParty(){setSocial("party",null);go("party")}
