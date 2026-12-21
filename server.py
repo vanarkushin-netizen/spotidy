@@ -287,7 +287,7 @@ def admin_overview(u=Depends(current_user)):
         tracks = conn.execute("""SELECT t.id,t.owner_id,u.username AS owner_name,t.title,t.artist,
             t.approved,t.created FROM tracks t JOIN users u ON u.id=t.owner_id ORDER BY t.created DESC""").fetchall()
     return {
-        "users": [public_user(x) | {"blocked": bool(x["blocked"])} for x in users],
+        "users": [{"id":x["id"],"username":x["username"],"role":x["role"],"premium":bool(x["premium"]),"blocked":bool(x["blocked"]),"created":x["created"]} for x in users],
         "tracks": [{"id":x["id"],"owner_id":x["owner_id"],"owner_name":x["owner_name"],"title":x["title"],"artist":x["artist"],"approved":bool(x["approved"]),"created":x["created"]} for x in tracks]
     }
 
