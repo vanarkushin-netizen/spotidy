@@ -660,9 +660,9 @@ async function libraryFilter(type,button){
 }
 async function go(p,arg,record=true){
  if(!user)return;
- if(p==="catalog"){
+ if(p==="catalog"||p==="library"){
   try{await syncCloudTracks()}
-  catch(e){console.warn("Общий каталог не удалось обновить:",e);toast("Показываю сохранённый каталог. Ошибка связи: "+e.message)}
+  catch(e){console.warn("Общий каталог не удалось обновить:",e);toast("Показываю сохранённые треки. Ошибка связи: "+e.message)}
  }
  if(record&&page!==p){backStack.push({page,arg:undefined});if(backStack.length>40)backStack.shift();forwardStack=[]}
  page=p;
@@ -696,7 +696,12 @@ async function render(p,arg){
   let sorted=ts.slice().sort((a,b)=>b.created-a.created);
   c.innerHTML=`<div class="section-head"><div><h1>Общий каталог</h1><p class="sub">Музыка, которую загрузили пользователи Spotidy.</p></div><button class="btn2" onclick="refreshCatalog()">↻ Обновить</button></div><div class="tracks">${sorted.map((t,i)=>trackHTML(t,i,t.owner===user.id)).join("")||empty("Пока нет опубликованных треков","Загрузи свою музыку, чтобы она появилась здесь.")}</div>`;
  }else if(p==="library"){
-  c.innerHTML=`<h1>Моя библиотека</h1><p class="sub">Твоя музыка в одном месте.</p><div class="row"><button class="btn" onclick="go('upload')">＋ Добавить музыку</button><button class="btn2" onclick="go('playlists')">Мои плейлисты</button></div><div class="section-head"><h2>Загруженные треки</h2></div><div class="tracks">${mine.map((t,i)=>trackHTML(t,i,true)).join("")||empty("Пока пусто","Загрузи музыку со своего устройства.")}</div>`;
+  let allCommunity=ts.slice().sort((a,b)=>b.created-a.created);
+  let ownTracks=allCommunity.filter(t=>t.owner===user.id);
+  c.innerHTML=`<h1>Все треки Spotidy</h1><p class="sub">Общая музыкальная библиотека — здесь собраны треки всех пользователей.</p><div class="row"><button class="btn" onclick="go('upload')">＋ Добавить музыку</button><button class="btn2" onclick="go('playlists')">Мои плейлисты</button><button class="btn2" onclick="go('catalog')">Открыть каталог</button></div>
+   <div class="section-head"><div><h2>Все треки</h2><p class="sub">Общий список музыки сообщества Spotidy.</p></div><button class="btn2" onclick="go('library')">↻ Обновить</button></div>
+   <div class="tracks">${allCommunity.map((t,i)=>trackHTML(t,i,t.owner===user.id)).join("")||empty("Пока нет треков","Загрузи музыку — она появится здесь у всех пользователей.")}</div>
+   <div class="section-head"><h2>Загружено тобой</h2></div><div class="tracks">${ownTracks.map((t,i)=>trackHTML(t,i,true)).join("")||empty("Ты ещё не загружал музыку","Добавленные тобой треки будут собраны здесь.")}</div>`;
  }else if(p==="playlists"){
   let ps=(await all("playlists")).filter(x=>x.owner===user.id);
   c.innerHTML=`<h1>Мои плейлисты</h1><button class="btn" onclick="createPlaylist()">＋ Создать плейлист</button><div class="cards" style="margin-top:20px">${ps.map(x=>`<div class="card" onclick="go('playlist',${x.id})"><div class="cover">♫</div><b>${esc(x.name)}</b><small>${(x.trackIds||[]).length} треков</small></div>`).join("")||empty("Плейлистов пока нет","Создай свой первый плейлист.")}</div>`;
