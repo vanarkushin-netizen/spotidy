@@ -379,22 +379,47 @@ function switchAuth(){
  $("switchText").textContent=authMode==="login"?"Нет аккаунта?":"Уже есть аккаунт?";
  document.querySelector(".authbox .textbtn").textContent=authMode==="login"?"Зарегистрироваться":"Войти";
 }
+const API_BASE="https://spotidy-api.onrender.com";
+const TOKEN_KEY="spotidyCloudToken";
+async function apiRequest(path,options={}){
+ let headers={...(options.headers||{})};
+ let token=localStorage.getItem(TOKEN_KEY);
+ if(token)headers.Authorization="Bearer "+token;
+ if(options.body&&!(options.body instanceof FormData))headers["Content-Type"]="application/json";
+ let response=await fetch(API_BASE+path,{...options,headers});
+ let data={};try{data=await response.json()}catch(e){}
+ if(!response.ok)throw new Error(data.detail||data.message||("Ошибка сервера "+response.status));
+ return data;
+}
+async function syncLocalUser(remote){
+ let users=await all("users");
+ let local=users.find(x=>x.cloudId===remote.id)||users.find(x=>x.username.toLowerCase()===remote.username.toLowerCase());
+ if(!local){
+  local={username:remote.username,role:remote.role==="owner"?"admin":"user",premium:!!remote.premium,avatar:null,banner:null,bio:remote.bio||"",artistName:"",artistBio:"",favorites:[],blocked:false,created:remote.created||Date.now(),cloudId:remote.id};
+  local.id=await add("users",local);
+ }else{
+  local.username=remote.username;local.role=remote.role==="owner"?"admin":"user";local.premium=!!remote.premium;local.cloudId=remote.id;local.bio=remote.bio||local.bio||"";
+  await put("users",local);
+ }
+ return local;
+}
 async function authSubmit(){
  let name=$("username").value.trim(),pass=$("password").value;
- if(name.length<3||pass.length<4)return toast("Имя от 3 символов, пароль от 4.");
+ if(name.length<3||pass.length<8)return toast("Имя — от 3 символов, пароль — от 8.");
  try{
-  let users=await all("users");
-  if(authMode==="register"){
-   if(pass!==$("password2").value)return toast("Пароли не совпадают");
-   if(users.some(x=>x.username.toLowerCase()===name.toLowerCase()))return toast("Имя занято");
-   user={username:name,hash:await hash(pass),role:users.length?"user":"admin",premium:false,avatar:null,banner:null,bio:"",artistName:"",artistBio:"",favorites:[],blocked:false,created:Date.now()};
-   user.id=await add("users",user);
-  }else{
-   user=users.find(x=>x.username.toLowerCase()===name.toLowerCase());
-   if(!user||user.hash!==await hash(pass))return toast("Неверное имя или пароль");
-   if(user.blocked)return toast("Аккаунт заблокирован");
+  if(authMode==="register"&&pass!==$("password2").value)return toast("Пароли не совпадают");
+  let body={username:name,password:pass};
+  if(authMode==="register"&&name.toLowerCase()==="mrmanto"){
+   let ownerKey=prompt("Введи OWNER_SETUP_KEY из настроек Render. Не отправляй его никому.");
+   if(!ownerKey)return toast("Регистрация владельца отменена.");
+   body.owner_key=ownerKey;
   }
-  localStorage.setItem("spotidySession",user.id);await enter();
+  let result=await apiRequest(authMode==="register"?"/api/register":"/api/login",{method:"POST",body:JSON.stringify(body)});
+  localStorage.setItem(TOKEN_KEY,result.token);
+  user=await syncLocalUser(result.user);
+  localStorage.setItem("spotidySession",String(user.id));
+  await enter();
+  toast(authMode==="register"?"Аккаунт создан на сервере Spotidy!":"Вход выполнен.");
  }catch(e){toast("Не удалось выполнить вход: "+e.message)}
 }
 async function enter(){
@@ -402,24 +427,30 @@ async function enter(){
  await refreshUser();await go("home",null,false);
 }
 async function refreshUser(){
- user=await get("users",user.id);
  if(!user)return logout();
+ try{
+  let remote=await apiRequest("/api/me");
+  user=await syncLocalUser(remote);
+ }catch(e){return logout();}
  user.favorites=user.favorites||[];
  $("topName").textContent=user.username;
- $("topAvatar").innerHTML=user.avatar?`<img src="${fileURL(user.avatar)}">`:esc(user.username[0].toUpperCase());
+ $("topAvatar").innerHTML=user.avatar?('<img src="'+fileURL(user.avatar)+'">'):esc(user.username[0].toUpperCase());
  $("adminNav").classList.toggle("hidden",user.role!=="admin");
  await renderLibrary();
 }
 async function logout(){
- localStorage.removeItem("spotidySession");audio.pause();current=null;user=null;
+ localStorage.removeItem("spotidySession");localStorage.removeItem(TOKEN_KEY);audio.pause();current=null;user=null;
  $("app").classList.add("hidden");$("auth").classList.remove("hidden");
 }
 async function init(){
  try{
-  db=await openDB();let id=localStorage.getItem("spotidySession");
-  if(id){let u=await get("users",id);if(u&&!u.blocked){user=u;return enter()}}
+  db=await openDB();
+  if(localStorage.getItem(TOKEN_KEY)){
+   try{let remote=await apiRequest("/api/me");user=await syncLocalUser(remote);localStorage.setItem("spotidySession",String(user.id));return enter()}
+   catch(e){localStorage.removeItem(TOKEN_KEY);localStorage.removeItem("spotidySession")}
+  }
   $("auth").classList.remove("hidden");
- }catch(e){$("auth").classList.remove("hidden");toast("Ошибка IndexedDB: "+e.message)}
+ }catch(e){$("auth").classList.remove("hidden");toast("Ошибка запуска: "+e.message)}
 }
 async function tracks(){return (await all("tracks")).filter(t=>t.status==="approved")}
 function empty(a,b){return `<div class="empty"><b>${esc(a)}</b>${esc(b||"")}</div>`}
