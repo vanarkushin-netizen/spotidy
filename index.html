@@ -230,6 +230,7 @@ button{transition:background .16s ease,color .16s ease,transform .16s ease,borde
    <div class="logo">spot<span>idy</span></div>
    <button class="nav active" data-page="home" onclick="go('home')"><span class="ico">⌂</span>Главная</button>
    <button class="nav" data-page="search" onclick="go('search')"><span class="ico">⌕</span>Поиск</button>
+    <button class="nav" data-page="catalog" onclick="go('catalog')"><span class="ico">♫</span>Общий каталог</button>
   </div>
   <div class="side-library">
    <div class="library-head"><span>▤ Твоя библиотека</span><button onclick="createPlaylist()" title="Создать плейлист">＋</button></div>
@@ -399,18 +400,22 @@ async function apiFile(path){
 }
 async function syncCloudTracks(){
  if(!user?.cloudId)return;
- try{
-  const remote=await apiRequest("/api/tracks");
-  const local=await all("tracks");
-  const known=new Set(local.map(t=>t.cloudId).filter(Boolean));
-  for(const item of remote){
-   if(known.has(item.id))continue;
+ const remote=await apiRequest("/api/tracks");
+ const local=await all("tracks");
+ const known=new Set(local.map(t=>t.cloudId).filter(Boolean));
+ for(const item of remote){
+  if(known.has(item.id))continue;
+  try{
    const audioBlob=await apiFile(item.audio_url);
    const coverBlob=item.cover_url?await apiFile(item.cover_url):null;
-   const track={cloudId:item.id,owner:item.owner_id===user.cloudId?user.id:null,title:item.title,artist:item.artist,album:item.album||"",genre:item.genre||"",lyrics:item.lyrics||"",duration:Number(item.duration)||0,file:audioBlob,cover:coverBlob,status:"approved",created:item.created*1000};
+   const track={cloudId:item.id,owner:item.owner_id===user.cloudId?user.id:null,ownerName:item.owner_name||"Пользователь Spotidy",title:item.title,artist:item.artist,album:item.album||"",genre:item.genre||"",lyrics:item.lyrics||"",duration:Number(item.duration)||0,file:audioBlob,cover:coverBlob,status:"approved",created:item.created*1000};
    track.id=await add("tracks",track);
-  }
- }catch(e){console.warn("Spotidy cloud tracks:",e)}
+  }catch(e){console.warn("Не удалось синхронизировать трек "+item.id,e)}
+ }
+}
+async function refreshCatalog(){
+ try{await syncCloudTracks();await go("catalog",null,false);toast("Общий каталог обновлён")}
+ catch(e){toast("Не удалось обновить каталог: "+e.message)}
 }
 
 async function syncLocalUser(remote){
@@ -478,7 +483,7 @@ async function tracks(){return (await all("tracks")).filter(t=>t.status==="appro
 function empty(a,b){return `<div class="empty"><b>${esc(a)}</b>${esc(b||"")}</div>`}
 function trackHTML(t,i,own=false){
  return `<div class="track"><span style="color:#aaa">${i+1}</span><img src="${t.cover?fileURL(t.cover):""}" onerror="this.style.visibility='hidden'">
- <div class="track-info" onclick="playTrack(${t.id})"><b>${esc(t.title)}</b><small>${esc(t.artist||"Неизвестный исполнитель")}</small></div>
+ <div class="track-info" onclick="playTrack(${t.id})"><b>${esc(t.title)}</b><small>${esc(t.artist||"Неизвестный исполнитель")}${t.ownerName?" · "+esc(t.ownerName):""}</small></div>
  <span class="track-time">${fmt(t.duration)}</span><div class="track-actions">
  <button class="icon ${(user.favorites||[]).includes(t.id)?"liked":""}" onclick="like(${t.id})" title="В избранное">${svgIcon("heart",(user.favorites||[]).includes(t.id))}</button>
  <button class="icon extra" onclick="playlistMenu(${t.id})" title="Добавить в плейлист">＋</button>
@@ -529,7 +534,10 @@ async function render(p,arg){
    <div class="cards">${latest.map(card).join("")||empty("Пока нет музыки","Загрузи первый трек.")}</div>
    <div class="section-head"><h2>Твои плейлисты</h2><button onclick="createPlaylist()">＋ Создать</button></div>
    <div class="cards">${ps.map(p=>`<div class="card" onclick="go('playlist',${p.id})"><div class="cover">♫</div><b>${esc(p.name)}</b><small>${(p.trackIds||[]).length} треков</small></div>`).join("")||empty("Нет плейлистов","Создай свой первый плейлист.")}</div>
-   <div class="section-head"><h2>Все треки</h2></div><div class="tracks">${ts.slice(0,10).map(trackHTML).join("")||empty("Каталог пуст","Добавь свои аудиофайлы.")}</div>`;
+   <div class="section-head"><h2>Все треки сообщества</h2><button onclick="go('catalog')">Открыть каталог</button></div><div class="tracks">${ts.slice(0,10).map(trackHTML).join("")||empty("Каталог пуст","Загрузи свою музыку или вернись позже.")}</div>`;
+ }else if(p==="catalog"){
+  let sorted=ts.slice().sort((a,b)=>b.created-a.created);
+  c.innerHTML=`<div class="section-head"><div><h1>Общий каталог</h1><p class="sub">Музыка, которую загрузили пользователи Spotidy.</p></div><button class="btn2" onclick="refreshCatalog()">↻ Обновить</button></div><div class="tracks">${sorted.map((t,i)=>trackHTML(t,i,t.owner===user.id)).join("")||empty("Пока нет опубликованных треков","Загрузи свою музыку, чтобы она появилась здесь.")}</div>`;
  }else if(p==="library"){
   c.innerHTML=`<h1>Моя библиотека</h1><p class="sub">Твоя музыка в одном месте.</p><div class="row"><button class="btn" onclick="go('upload')">＋ Добавить музыку</button><button class="btn2" onclick="go('playlists')">Мои плейлисты</button></div><div class="section-head"><h2>Загруженные треки</h2></div><div class="tracks">${mine.map((t,i)=>trackHTML(t,i,true)).join("")||empty("Пока пусто","Загрузи музыку со своего устройства.")}</div>`;
  }else if(p==="playlists"){
@@ -662,7 +670,7 @@ async function uploadTrack(){
   let response=await fetch(API_BASE+"/api/tracks",{method:"POST",headers:{Authorization:"Bearer "+localStorage.getItem(TOKEN_KEY)},body:form});
   let result={};try{result=await response.json()}catch(e){}
   if(!response.ok)throw new Error(result.detail||"Ошибка загрузки на сервер");
-  let t={cloudId:result.id,owner:user.id,file,title,artist,cover:coverFile||null,album,genre:meta.genre,lyrics:meta.lyrics,duration,status:"approved",created:Date.now()};
+  let t={cloudId:result.id,owner:user.id,ownerName:user.username,file,title,artist,cover:coverFile||null,album,genre:meta.genre,lyrics:meta.lyrics,duration,status:"approved",created:Date.now()};
   await add("tracks",t);
   if(album){let albums=await all("albums");if(!albums.some(x=>x.name===album&&x.artist===artist))await add("albums",{name:album,artist,cover:coverFile||null,owner:user.id})}
   toast("Трек загружен на общий сервер Spotidy!");await go("library");
