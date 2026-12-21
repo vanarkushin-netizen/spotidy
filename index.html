@@ -350,6 +350,65 @@ h2{font-size:22px;letter-spacing:-.3px}
  .card-play{opacity:1}
 }
 
+
+
+/* Spotidy interface polish — consistent spacing, iconography and responsive controls */
+:root{color-scheme:dark;--green:#1ed760;--muted:#b3b3b3}
+html{scroll-behavior:smooth}
+body{letter-spacing:.05px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+.main{scrollbar-width:thin;scrollbar-color:#555 transparent}
+.main::-webkit-scrollbar,.side-library::-webkit-scrollbar{width:9px}
+.main::-webkit-scrollbar-thumb,.side-library::-webkit-scrollbar-thumb{background:#ffffff30;border-radius:20px}
+.logo{user-select:none}
+.svg-ico{width:20px;height:20px;flex:0 0 auto;stroke:currentColor;fill:none;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+.quick-cover .svg-ico{width:30px;height:30px}
+.lib-icon .svg-ico,.feature-icon .svg-ico{width:21px;height:21px}
+.nav .ico{color:inherit}
+.nav.active{color:#fff}
+.section-head{align-items:center}
+.section-head>div{min-width:0}
+.section-head .sub{margin:5px 0 0}
+.card{box-shadow:0 1px 0 #ffffff08}
+.cover{background:linear-gradient(145deg,#244b34,#111)}
+.track{transition:background .15s ease}
+.track:focus-within,.track:hover{background:#ffffff12}
+.track-actions .icon{color:#b3b3b3}
+.track-actions .icon.liked{color:var(--green)}
+.btn,.btn2,.premium-btn,.chip{transition:transform .15s ease,background .15s ease,border-color .15s ease}
+.btn:active,.btn2:active,.premium-btn:active{transform:scale(.97)}
+.panel,.feature-card,.plan{box-shadow:0 8px 26px #00000012}
+.player{z-index:15}
+.player .icon{width:34px;height:34px;padding:0}
+.player .icon .svg-ico{width:18px;height:18px}
+.player .controls .icon:hover{color:#fff;background:#ffffff12}
+.player .controls .icon.liked{color:var(--green)}
+.player .now-info{max-width: min(250px,55%)}
+.player .now img{flex:0 0 55px}
+.mobile-nav{backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 -8px 25px #0005}
+.mobile-nav button{transition:color .15s ease}
+.mobile-nav button.active{color:var(--green)}
+.mobile-nav button.active .svg-ico{stroke:var(--green)}
+.empty{border:1px solid #ffffff0b}
+.search input{transition:border-color .15s ease,background .15s ease}
+.search input:focus{background:#2a2a2a}
+@media(max-width:850px){
+ .app{padding-bottom:env(safe-area-inset-bottom)}
+ .player{padding-bottom:max(6px,env(safe-area-inset-bottom))}
+ .mobile-nav{bottom:calc(80px + env(safe-area-inset-bottom));padding-bottom:6px}
+ .content{padding-bottom:calc(156px + env(safe-area-inset-bottom))}
+ .player .now img{width:42px;height:42px;flex-basis:42px}
+ .player .now-info{max-width:calc(100% - 75px)}
+ .player .controls .icon{min-width:25px;min-height:28px}
+ .player .controls .svg-ico{width:16px;height:16px}
+}
+@media(max-width:390px){
+ .mobile-nav button small{font-size:8px}
+ .mobile-nav button .svg-ico{width:19px;height:19px}
+ .player .now .icon{display:none}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
 </style>
 </head>
 <body>
@@ -484,12 +543,29 @@ const ICON_PATHS={
  queue:'<path d="M4 6h16M4 11h16M4 16h10M4 21h10"/>',
  volume:'<path d="M4 10v4h4l5 4V6l-5 4z"/><path d="M17 9a5 5 0 0 1 0 6M19 5a10 10 0 0 1 0 14"/>',
  sleep:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
- lyrics:'<path d="M9 18V5l12-2v13M9 8l12-2"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'
+ lyrics:'<path d="M9 18V5l12-2v13M9 8l12-2"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',
+ artist:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+ album:'<rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="12" cy="12" r="3"/>',
+ message:'<path d="M21 11.5a8.5 8.5 0 0 1-9 8.5 9.5 9.5 0 0 1-4-.9L3 21l1.9-4.5A8.5 8.5 0 1 1 21 11.5Z"/>',
+ friends:'<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+ party:'<path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>',
+ store:'<path d="M3 9h18l-1.5-5h-15z"/><path d="M5 9v11h14V9M9 20v-6h6v6"/>',
+ connect:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
+ chart:'<path d="M4 19V5M4 19h17"/><path d="m7 15 4-4 3 2 6-7"/>',
+ edit:'<path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/>',
+ trash:'<path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6M10 11v5m4-5v5"/>',
+ close:'<path d="m6 6 12 12M18 6 6 18"/>',
+ mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/>'
 };
 function svgIcon(name,filled=false){let path=ICON_PATHS[name]||ICON_PATHS.library;return '<svg class="svg-ico" viewBox="0 0 24 24" aria-hidden="true"'+(filled?' style="fill:currentColor;stroke:currentColor"':'')+'>'+path+'</svg>'}
 function applyIcons(){
- const map={'⌂':'home','⌕':'search','▤':'library','♥':'heart','◷':'history','↑':'upload','◉':'user','✦':'premium','⚙':'settings','⇥':'logout','▥':'library'};
+ const map={'⌂':'home','⌕':'search','♫':'catalog','♬':'artist','▤':'library','♥':'heart','♡':'heart','◷':'history','↑':'upload','◉':'user','✦':'premium','⚙':'settings','⇥':'logout','▥':'chart','＋':'plus','+':'plus','✎':'edit','×':'close','▣':'connect','♧':'friends','✉':'message','◉':'user','🎤':'mic','↻':'repeat','☷':'queue','🔊':'volume'};
  document.querySelectorAll('.ico').forEach(el=>{let k=map[el.textContent.trim()];if(k)el.innerHTML=svgIcon(k)});
+ const titleMap={'В избранное':'heart','Убрать из избранного':'heart','Добавить в плейлист':'plus','Изменить':'edit','Удалить':'trash','Очередь':'queue','Звук':'volume','Таймер сна':'sleep','Текст песни':'lyrics'};
+ document.querySelectorAll('.icon').forEach(el=>{if(el.querySelector('svg'))return;let k=titleMap[el.title]||map[el.textContent.trim()];if(k)el.innerHTML=svgIcon(k,el.classList.contains('liked'))});
+ document.querySelectorAll('.quick-cover').forEach(el=>{let k=el.classList.contains('quick-fav')?'heart':el.classList.contains('quick-library')?'library':el.classList.contains('quick-catalog')?'catalog':el.classList.contains('quick-upload')?'upload':el.classList.contains('quick-stats')?'chart':el.classList.contains('quick-premium')?'premium':null;if(k)el.innerHTML=svgIcon(k)});
+ document.querySelectorAll('.lib-icon,.feature-icon').forEach(el=>{if(el.querySelector('svg'))return;let k=map[el.textContent.trim()];if(k)el.innerHTML=svgIcon(k)});
  document.querySelectorAll('.mobile-nav button').forEach((el,i)=>{let names=['home','search','catalog','library','heart','user'];let span=el.querySelector('span');if(span)span.innerHTML=svgIcon(names[i])});
  let circles=document.querySelectorAll('.topbar .circle');if(circles[0])circles[0].innerHTML=svgIcon('back');if(circles[1])circles[1].innerHTML=svgIcon('forward');
  const ids={shuffleBtn:'shuffle',repeatBtn:'repeat'};
@@ -668,6 +744,7 @@ async function go(p,arg,record=true){
  page=p;
  document.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("active",x.dataset.page===p));
  await render(p,arg);
+ applyIcons();
 }
 async function goBack(){let x=backStack.pop();if(!x)return toast("Нет предыдущей страницы");forwardStack.push({page,arg:null});await go(x.page,x.arg,false)}
 async function goForward(){let x=forwardStack.pop();if(!x)return toast("Нет следующей страницы");backStack.push({page,arg:null});await go(x.page,x.arg,false)}
