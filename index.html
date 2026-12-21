@@ -742,7 +742,8 @@ const add=(n,o)=>req(n,"readwrite",["add",o]);
 const del=(n,id)=>req(n,"readwrite",["delete",Number(id)]);
 async function hash(s){if(crypto?.subtle){let x=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return [...new Uint8Array(x)].map(v=>v.toString(16).padStart(2,"0")).join("")}return "local:"+s}
 function fileURL(value){if(!value)return "";if(typeof value==="string")return value;if(value instanceof Blob)return URL.createObjectURL(value);return ""}
-function imageHTML(value){return value?`<img src="\${fileURL(value)}" alt="">`:"♫"}
+function imageHTML(value){return value?'<img src="'+fileURL(value)+'" alt="">':"♫"}
+
 function fileToDataURL(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(new Error("Не удалось прочитать изображение"));reader.readAsDataURL(file)})}
 
 function switchAuth(){
@@ -1101,63 +1102,102 @@ async function render(p,arg){
  }
 }
 async function uploadTrack(){
- let file=$("fileAudio").files[0],title=$("title").value.trim(),artist=$("artist").value.trim();
- if(!file)return toast("Выбери аудиофайл");
+ const button=$("uploadButton");
+ const file=$("fileAudio")?.files?.[0];
+ const title=$("title")?.value.trim(),artist=$("artist")?.value.trim();
+ if(!file)return toast("Сначала выбери аудиофайл");
  if(!title||!artist)return toast("Заполни название и исполнителя");
  if(file.size>25*1024*1024)return toast("Файл слишком большой. Максимум 25 МБ.");
- let coverFile=$("coverFile").files[0];
+ const coverFile=$("coverFile")?.files?.[0];
  if(coverFile&&coverFile.size>5*1024*1024)return toast("Обложка должна быть меньше 5 МБ.");
- let album=$("albumName").value.trim();
+ const album=$("albumName")?.value.trim()||"";
+ if(button){button.disabled=true;button.textContent="Загрузка..."}
+ let audioUrl="";
  try{
-  let probe=new Audio(URL.createObjectURL(file));
-  let duration=await new Promise(resolve=>{probe.addEventListener("loadedmetadata",()=>resolve(probe.duration||0),{once:true});probe.addEventListener("error",()=>resolve(0),{once:true})});
-  let meta={title,artist,album,genre:$("genre").value.trim(),lyrics:$("lyrics").value,duration};
-  let form=new FormData();form.append("meta",JSON.stringify(meta));form.append("audio",file,file.name);if(coverFile)form.append("cover",coverFile,coverFile.name);
-  let response=await fetch(API_BASE+"/api/tracks",{method:"POST",headers:{Authorization:"Bearer "+localStorage.getItem(TOKEN_KEY)},body:form});
-  let result={};try{result=await response.json()}catch(e){}
-  if(!response.ok)throw new Error(result.detail||"Ошибка загрузки на сервер");
-  let t={cloudId:result.id,owner:user.id,ownerName:user.username,file,title,artist,cover:coverFile||null,album,genre:meta.genre,lyrics:meta.lyrics,duration,status:"approved",created:Date.now()};
-  await add("tracks",t);
-  if(album){let albums=await all("albums");if(!albums.some(x=>x.name===album&&x.artist===artist))await add("albums",{name:album,artist,cover:coverFile||null,owner:user.id})}
-  toast("Трек опубликован для всех пользователей Spotidy!");await go("catalog");
+  const probe=new Audio();
+  audioUrl=URL.createObjectURL(file);probe.src=audioUrl;
+  const duration=await new Promise(resolve=>{
+   let settled=false;
+   const done=value=>{if(settled)return;settled=true;resolve(Number.isFinite(value)?value:0)};
+   probe.addEventListener("loadedmetadata",()=>done(probe.duration),{once:true});
+   probe.addEventListener("error",()=>done(0),{once:true});
+   setTimeout(()=>done(0),2500);
+  });
+  const meta={title,artist,album,genre:$("genre").value.trim(),lyrics:$("lyrics").value,duration};
+  const form=new FormData();form.append("meta",JSON.stringify(meta));form.append("audio",file,file.name);
+  if(coverFile)form.append("cover",coverFile,coverFile.name);
+  const result=await apiRequest("/api/tracks",{method:"POST",body:form});
+  const track={cloudId:result.id,owner:user.id,ownerName:user.username,file,title,artist,cover:coverFile||null,album,genre:meta.genre,lyrics:meta.lyrics,duration,status:"approved",created:Date.now()};
+  track.id=await add("tracks",track);
+  if(album){
+   const albums=await all("albums");
+   if(!albums.some(x=>x.name===album&&x.artist===artist))await add("albums",{name:album,artist,cover:coverFile||null,owner:user.id});
+  }
+  $("fileAudio").value="";$("coverFile").value="";
+  toast("Трек опубликован в общем каталоге Spotidy!");await go("catalog");
  }catch(e){toast("Не удалось загрузить трек: "+e.message)}
+ finally{if(audioUrl)URL.revokeObjectURL(audioUrl);if(button){button.disabled=false;button.textContent="Добавить трек"}}
 }
+
 async function saveProfile(){
- user.bio=$("bio").value;
- let a=$("avatarFile").files[0],b=$("bannerFile").files[0];
- if(a)user.avatar=a;if(b)user.banner=b;
- await put("users",user);await refreshUser();await go("profile");toast("Профиль сохранён");
+ try{
+  const a=$("avatarFile").files[0],b=$("bannerFile").files[0];
+  if(a&&a.size>2*1024*1024)return toast("Аватарка должна быть меньше 2 МБ.");
+  if(b&&b.size>2*1024*1024)return toast("Баннер должен быть меньше 2 МБ.");
+  const avatar=a?await fileToDataURL(a):(typeof user.avatar==="string"?user.avatar:"");
+  const banner=b?await fileToDataURL(b):(typeof user.banner==="string"?user.banner:"");
+  const body={bio:$("bio").value,avatar,banner,artist_name:user.artistName||"",artist_bio:user.artistBio||""};
+  const remote=await apiRequest("/api/me/profile",{method:"PUT",body:JSON.stringify(body)});
+  user=await syncLocalUser(remote);await put("users",user);
+  await refreshUser();await go("profile");toast("Профиль сохранён в аккаунте Spotidy.");
+ }catch(e){toast("Не удалось сохранить профиль: "+e.message)}
 }
 async function saveArtist(){
- user.artistName=$("artistName").value.trim();user.artistBio=$("artistBio").value.trim();
- await put("users",user);toast("Исполнитель сохранён");
+ try{
+  const body={bio:user.bio||"",avatar:typeof user.avatar==="string"?user.avatar:"",banner:typeof user.banner==="string"?user.banner:"",artist_name:$("artistName").value.trim(),artist_bio:$("artistBio").value.trim()};
+  const remote=await apiRequest("/api/me/profile",{method:"PUT",body:JSON.stringify(body)});
+  user=await syncLocalUser(remote);await put("users",user);await go("profile");toast("Профиль исполнителя сохранён.");
+ }catch(e){toast("Не удалось сохранить исполнителя: "+e.message)}
 }
+
 async function activatePremium(){user.premium=true;await put("users",user);await refreshUser();await go("premium");toast("Premium активирован в демо!")}
 async function createPlaylist(){
- let n=prompt("Название плейлиста:");if(!n?.trim())return;
- await add("playlists",{name:n.trim(),owner:user.id,trackIds:[],created:Date.now()});
- await renderLibrary();toast("Плейлист создан");if(page==="playlists")go("playlists");
+ const n=prompt("Название плейлиста:");if(!n?.trim())return;
+ try{
+  const body={name:n.trim(),description:"",public:true,track_ids:[]};
+  const result=await apiRequest("/api/playlists",{method:"POST",body:JSON.stringify(body)});
+  const playlist={cloudId:result.id,name:n.trim(),description:"",owner:user.id,trackIds:[],created:Date.now()};
+  playlist.id=await add("playlists",playlist);await renderLibrary();
+  toast("Плейлист создан и сохранён в аккаунте.");if(page==="playlists")await go("playlists");
+ }catch(e){toast("Не удалось создать плейлист: "+e.message)}
 }
 async function renamePlaylist(id){
- let p=await get("playlists",id);if(!p)return;
- let n=prompt("Новое название",p.name);
- if(n?.trim()){p.name=n.trim();await put("playlists",p);await go("playlist",id);await renderLibrary()}
+ const p=await get("playlists",id);if(!p)return;
+ const n=prompt("Новое название",p.name);if(!n?.trim())return;
+ try{p.name=n.trim();await syncOnePlaylist(p);await put("playlists",p);await go("playlist",id);await renderLibrary()}
+ catch(e){toast("Не удалось переименовать плейлист: "+e.message)}
 }
 async function deletePlaylist(id){
  if(!confirm("Удалить плейлист?"))return;
- await del("playlists",id);await renderLibrary();await go("playlists");
+ const p=await get("playlists",id);
+ try{
+  if(p?.cloudId)await apiRequest("/api/playlists/"+encodeURIComponent(p.cloudId),{method:"DELETE"});
+  await del("playlists",id);await renderLibrary();await go("playlists");toast("Плейлист удалён.");
+ }catch(e){toast("Не удалось удалить плейлист: "+e.message)}
 }
+
 async function playlistMenu(id){
  let ps=(await all("playlists")).filter(p=>p.owner===user.id);
  if(!ps.length)return toast("Сначала создай плейлист");
  showModal(`<h2>Добавить в плейлист</h2>${ps.map(p=>`<button class="nav" onclick="addToPlaylist(${p.id},${id})">♫ ${esc(p.name)}</button>`).join("")}`);
 }
 async function addToPlaylist(pid,tid){
- let p=await get("playlists",pid);if(!p)return;
- p.trackIds=p.trackIds||[];
- if(!p.trackIds.includes(tid))p.trackIds.push(tid);
- await put("playlists",p);closeModal();toast("Добавлено в плейлист");
+ const p=await get("playlists",pid);if(!p)return;
+ p.trackIds=p.trackIds||[];if(!p.trackIds.includes(tid))p.trackIds.push(tid);
+ try{await syncOnePlaylist(p);await put("playlists",p);closeModal();toast("Добавлено в плейлист.")}
+ catch(e){toast("Не удалось обновить плейлист: "+e.message)}
 }
+
 async function playPlaylist(id){let p=await get("playlists",id);if(p)playIds(p.trackIds||[])}
 async function playFavorites(){playIds(user.favorites||[])}
 async function playIds(ids){
