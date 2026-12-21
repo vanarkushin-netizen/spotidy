@@ -793,7 +793,24 @@ async function syncCloudTracks(){
    track.id=await add("tracks",track);
   }catch(e){console.warn("Не удалось синхронизировать трек "+item.id,e)}
  }
+ const remoteIds=new Set(remote.map(x=>x.id));
+ const stale=local.filter(t=>t.cloudId&&!remoteIds.has(t.cloudId));
+ if(stale.length){
+  const removed=new Set(stale.map(t=>t.id));
+  for(const t of stale)await del("tracks",t.id);
+  user.favorites=(user.favorites||[]).filter(id=>!removed.has(id));
+  history=history.filter(id=>!removed.has(id));
+  await put("users",user);
+  const playlists=await all("playlists");
+  for(const p of playlists){
+   const before=p.trackIds||[];
+   p.trackIds=before.filter(id=>!removed.has(id));
+   if(p.trackIds.length!==before.length){if(p.cloudId)await syncOnePlaylist(p);await put("playlists",p)}
+  }
+  await saveCloudLibrary();
+ }
 }
+
 async function cloudPlaylistPayload(playlist){
  const localTracks=await all("tracks");
  const byId=new Map(localTracks.filter(t=>t.cloudId).map(t=>[t.id,t.cloudId]));
@@ -881,6 +898,10 @@ async function authSubmit(){
 }
 async function enter(){
  $("auth").classList.add("hidden");$("app").classList.remove("hidden");
+ const theme=getSocial("theme","green"),colors={green:"#1ed760",purple:"#9b7bff",blue:"#4da3ff",red:"#ff647c"};
+ document.documentElement.style.setProperty("--green",colors[theme]||colors.green);
+ const frame=getSocial("frame","none"),avatar=$("topAvatar");
+ if(avatar)avatar.style.boxShadow=frame==="none"?"none":"0 0 0 3px "+({green:"#1ed760",gold:"#f3cc68",purple:"#9b7bff"}[frame]||"#1ed760");
  await refreshUser();
  try{await syncCloudTracks();await syncCloudPlaylists();await syncCloudLibrary()}
  catch(e){console.warn("Облачная синхронизация не завершена:",e);toast("Часть данных пока не синхронизировалась: "+e.message)}
@@ -1363,15 +1384,25 @@ async function exportData(){
 async function importData(file){
  if(!file)return;
  try{
-  let data=JSON.parse(await file.text());
+  const data=JSON.parse(await file.text());
   if(!Array.isArray(data.playlists))throw Error("Некорректный файл");
-  for(let x of data.playlists){
-   await add("playlists",{name:String(x.name||"Импортированный плейлист"),owner:user.id,trackIds:[],created:Date.now()});
+  const existing=await all("playlists");
+  const trackIds=new Set((await all("tracks")).map(t=>t.id));
+  let imported=0;
+  for(const source of data.playlists){
+   const name=String(source.name||"Импортированный плейлист").trim().slice(0,80);
+   if(!name)continue;
+   const localIds=Array.isArray(source.trackIds)?source.trackIds.map(Number).filter(id=>trackIds.has(id)):[];
+   const playlist={name,description:String(source.description||""),owner:user.id,trackIds:localIds,created:Date.now()};
+   playlist.id=await add("playlists",playlist);
+   try{await syncOnePlaylist(playlist)}catch(e){console.warn("Плейлист сохранён локально, но облако недоступно:",e)}
+   await put("playlists",playlist);imported++;
   }
-  toast("Плейлисты импортированы. Для переноса аудио нужны исходные файлы.");
-  await go("playlists");
- }catch(e){toast("Не удалось импортировать файл")}
+  toast("Импортировано плейлистов: "+imported+". Аудиофайлы нужно загрузить отдельно.");
+  await renderLibrary();await go("playlists");
+ }catch(e){toast("Не удалось импортировать библиотеку: "+e.message)}
 }
+
 
 /* Local discovery, social demo and karaoke helpers */
 function getSocial(key,fallback){try{return JSON.parse(localStorage.getItem("spotidy_"+user.id+"_"+key))??fallback}catch(e){return fallback}}
