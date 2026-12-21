@@ -69,7 +69,21 @@ OWNER_SETUP_KEY = os.getenv("OWNER_SETUP_KEY", "")
 JWT_SECRET = os.getenv("JWT_SECRET", secrets.token_urlsafe(48))
 TOKEN_TTL = 60 * 60 * 24 * 30
 app = FastAPI(title="Spotidy API", version="3.0.0")
-app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "*").split(","), allow_credentials=False, allow_methods=["GET","POST","PUT","DELETE","OPTIONS"], allow_headers=["Authorization","Content-Type"])
+configured_origins = [x.strip().rstrip("/") for x in os.getenv("CORS_ORIGINS", "").split(",") if x.strip()]
+if "*" in configured_origins:
+    allowed_origins = ["*"]
+else:
+    allowed_origins = sorted(set(configured_origins + [
+        "https://vanarkushin-netizen.github.io",
+        "https://spotidy-api.onrender.com",
+    ]))
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allowed_origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
+)
 
 def password_hash(password, salt=None):
     salt = salt or secrets.token_hex(16)
