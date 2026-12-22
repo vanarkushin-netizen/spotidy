@@ -1181,6 +1181,7 @@ const DB="SpotidyV3";
 let db,user,page="home",authMode="login",audio=document.getElementById("audio");
 let queue=[],qi=0,current=null,shuffle=false,repeat=false,history=[],sleepTimer=null,muted=false;
 let backStack=[],forwardStack=[],toastTimer,libraryType="all";
+let audioContext=null,audioFilters=null,crossfadeBusy=false,playbackGain=null;
 let currentPageArg=null,viewSequence=0,cloudTracksSyncPromise=null,cloudLibrarySaveTimer=null,searchTimer=null,globalSearchTimer=null,searchRevision=0,trackLoadSequence=0;
 let trackCache=null,trackCacheAt=0,catalogOffset=0,catalogTotal=0,catalogItems=[],searchOffset=0,searchTotal=0,searchQuery="",searchItems=[],discoveryItems={weekly:[],release:[],daylist:[]};
 let offlineMode=localStorage.getItem("spotidyOfflineMode")==="1";
@@ -1752,7 +1753,7 @@ async function render(p,arg){
    <p class="sub wrapped-note">Статистика строится по истории прослушивания твоего аккаунта.</p>
    <button class="btn2" onclick="go('history')">Открыть историю прослушивания</button>`;
  }else if(p==="settings"){
-  c.innerHTML=`<h1>Настройки</h1><div class="panel"><h2>Воспроизведение</h2><div class="field"><label>Скорость воспроизведения</label><select onchange="audio.playbackRate=Number(this.value)"><option value="0.5">0.5x</option><option value="0.75">0.75x</option><option value="1" selected>1x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="2">2x</option></select></div><button class="btn2" onclick="toggleMute()">Включить / выключить звук</button></div>
+  c.innerHTML=`<h1>Настройки</h1><div class="panel"><h2>Воспроизведение</h2><div class="field"><label>Скорость воспроизведения</label><select onchange="audio.playbackRate=Number(this.value)"><option value="0.5">0.5x</option><option value="0.75">0.75x</option><option value="1" selected>1x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="2">2x</option></select></div><button class="btn2" onclick="toggleMute()">Включить / выключить звук</button><div class="field"><label>Crossfade — плавный переход: <b id="crossfadeValue">${getAudioSetting("crossfade",0)} сек.</b></label><input type="range" min="0" max="8" step="1" value="${getAudioSetting("crossfade",0)}" oninput="setAudioSetting(&quot;crossfade&quot;,this.value);document.getElementById(&quot;crossfadeValue&quot;).textContent=this.value+&quot; сек.&quot;"></div><label class="admin-setting-line"><span><b>Automix</b><small class="sub" style="display:block">Автоматически подбирать следующий трек из очереди</small></span><input type="checkbox" ${getAudioSetting("automix",false)?"checked":""} onchange="setAudioSetting(&quot;automix&quot;,this.checked)"></label></div><div class="panel"><h2>Эквалайзер</h2><p class="sub">Настройка частот текущего аудиопотока в браузере.</p><label class="admin-setting-line"><span>Низкие частоты</span><input type="range" min="-12" max="12" value="${getAudioSetting("eqLow",0)}" oninput="setEqualizer(&quot;low&quot;,this.value)"><b id="eqLowValue">${getAudioSetting("eqLow",0)} dB</b></label><label class="admin-setting-line"><span>Средние частоты</span><input type="range" min="-12" max="12" value="${getAudioSetting("eqMid",0)}" oninput="setEqualizer(&quot;mid&quot;,this.value)"><b id="eqMidValue">${getAudioSetting("eqMid",0)} dB</b></label><label class="admin-setting-line"><span>Высокие частоты</span><input type="range" min="-12" max="12" value="${getAudioSetting("eqHigh",0)}" oninput="setEqualizer(&quot;high&quot;,this.value)"><b id="eqHighValue">${getAudioSetting("eqHigh",0)} dB</b></label><button class="btn2" onclick="resetEqualizer()">Сбросить эквалайзер</button><p class="sub">Эквалайзер работает после первого запуска трека. Crossfade плавно снижает и повышает громкость при переходе между треками.</p></div>
    <div class="panel"><h2>Discord Activity</h2><p class="sub">Подключи Spotidy внутри Discord, чтобы приложение могло обновлять Rich Presence твоего личного профиля.</p><p class="sub" id="discordActivityStatus">Для подключения открой Spotidy как Activity внутри Discord.</p><button class="btn2" id="discordActivityConnect" onclick="connectDiscordActivity()">Подключить Discord</button><p class="sub">Требуется разрешение rpc.activities.write. Discord может отказать в нём приложениям без одобрения. Секрет приложения хранится только на сервере.</p></div>
    <div class="panel"><h2>Офлайн-режим</h2><p class="sub">Сохраняй аудиофайлы в разделе «Офлайн» и включай режим без сети.</p><button class="btn2" onclick="toggleOfflineMode()">${offlineMode?"Выключить офлайн-режим":"Включить офлайн-режим"}</button><button class="btn2" onclick="go('offline')">Управление загрузками</button></div>
    <div class="panel"><h2>Данные</h2><p class="sub">Музыка, обложки, аккаунты и плейлисты хранятся в этом браузере. Экспорт сохранит резервную копию библиотеки.</p><button class="btn" onclick="exportData()">Экспорт библиотеки</button><label class="file">Импорт библиотеки<input type="file" accept="application/json" onchange="importData(this.files[0])"></label></div>
@@ -2247,6 +2248,38 @@ async function playTrack(id){
  let ts=await tracks();queue=ts.map(t=>t.id);qi=queue.indexOf(Number(id));
  await loadTrack(id,true);
 }
+function getAudioSetting(key,fallback){try{const v=JSON.parse(localStorage.getItem("spotidyAudio:"+key));return v??fallback}catch(e){return fallback}}
+function setAudioSetting(key,value){localStorage.setItem("spotidyAudio:"+key,JSON.stringify(value))}
+function setupAudioFX(){
+ if(audioContext)return;
+ try{
+  const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return;
+  audioContext=new Ctx();const source=audioContext.createMediaElementSource(audio);
+  const low=audioContext.createBiquadFilter();low.type="lowshelf";low.frequency.value=250;
+  const mid=audioContext.createBiquadFilter();mid.type="peaking";mid.frequency.value=1000;mid.Q.value=0.8;
+  const high=audioContext.createBiquadFilter();high.type="highshelf";high.frequency.value=4000;
+  playbackGain=audioContext.createGain();playbackGain.gain.value=1;
+  source.connect(low).connect(mid).connect(high).connect(playbackGain).connect(audioContext.destination);
+  audioFilters={low,mid,high};
+  setEqualizer("low",getAudioSetting("eqLow",0));setEqualizer("mid",getAudioSetting("eqMid",0));setEqualizer("high",getAudioSetting("eqHigh",0));
+ }catch(e){console.warn("Эквалайзер недоступен:",e)}
+}
+function setEqualizer(band,value){
+ const v=Math.max(-12,Math.min(12,Number(value)||0)),key=band==="low"?"eqLow":band==="mid"?"eqMid":"eqHigh";
+ setAudioSetting(key,v);if(!audioContext)setupAudioFX();if(audioFilters?.[band])audioFilters[band].gain.setTargetAtTime(v,audioContext.currentTime,.03);
+ const el=$("eq"+band[0].toUpperCase()+band.slice(1)+"Value");if(el)el.textContent=v+" dB";
+}
+function resetEqualizer(){["low","mid","high"].forEach(x=>{setAudioSetting("eq"+x[0].toUpperCase()+x.slice(1),0);setEqualizer(x,0)});go("settings")}
+function handleAutoMix(){
+ const fade=Math.max(0,Math.min(8,Number(getAudioSetting("crossfade",0))||0));
+ const automix=!!getAudioSetting("automix",false);
+ if(!automix||!current||!queue.length||!Number.isFinite(audio.duration)||crossfadeBusy)return;
+ const remaining=audio.duration-audio.currentTime;
+ if(remaining>Math.max(fade,1)||remaining<0)return;
+ crossfadeBusy=true;
+ const start=()=>{next().then(()=>{crossfadeBusy=false;if(fade>0){audio.volume=0;const target=Number($("volume")?.value??.8);const t0=performance.now();const tick=now=>{const p=Math.min(1,(now-t0)/(fade*1000));audio.volume=target*p;if(p<1)requestAnimationFrame(tick)};requestAnimationFrame(tick)}}).catch(()=>{crossfadeBusy=false})};
+ if(fade>0){const target=audio.volume,t0=performance.now();const tick=now=>{const p=Math.min(1,(now-t0)/(fade*1000));audio.volume=target*(1-p);if(p<1)requestAnimationFrame(tick);else start()};requestAnimationFrame(tick)}else start();
+}
 async function loadTrack(id,autoplay=true){
  const requestId=++trackLoadSequence;
  const t=await get("tracks",id);
@@ -2340,10 +2373,11 @@ audio.addEventListener("timeupdate",()=>{
  $("seek").value=audio.duration?audio.currentTime/audio.duration*1000:0;
  $("elapsed").textContent=fmt(audio.currentTime);$("duration").textContent=fmt(audio.duration);
  if(!partyApplying)publishPartyState();
+ handleAutoMix();
 });
 audio.addEventListener("play",()=>{updatePlay();schedulePartyPublish(250);updateDiscordPresence(false);updateDiscordActivity(false)});
 audio.addEventListener("pause",()=>{updatePlay();schedulePartyPublish(350);updateDiscordPresence(true);updateDiscordActivity(true)});
-audio.addEventListener("ended",()=>{if(repeat){audio.currentTime=0;audio.play()}else next()});
+audio.addEventListener("ended",()=>{crossfadeBusy=false;if(repeat){audio.currentTime=0;audio.play()}else if(!getAudioSetting("automix",false))next()});
 function showPlayerMenu(){
  showModal('<h2>Плеер</h2><div class="feature-grid">'+
   '<button class="btn2" onclick="showQueue()">'+svgIcon("queue")+' Очередь</button>'+
