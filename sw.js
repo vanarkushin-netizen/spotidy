@@ -1,4 +1,4 @@
-const CACHE_NAME = "spotidy-app-shell-v14";
+const CACHE_NAME = "spotidy-app-shell-v15";
 const SHELL_URL = new URL("./", self.registration.scope).href;
 
 self.addEventListener("install", event => {
