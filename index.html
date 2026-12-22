@@ -1924,7 +1924,7 @@ async function downloadOffline(id){
   const blob=await apiFile(url);
   t.offlineAudio=blob;t.offlineSavedAt=Date.now();await put("tracks",t);
   toast("Трек сохранён на этом устройстве.");
-  if(page==="offline")await go("offline",null,false);
+  await go(page,currentPageArg,false);
  }catch(e){toast("Не удалось сохранить офлайн: "+e.message)}
 }
 async function removeOffline(id){
@@ -1932,7 +1932,7 @@ async function removeOffline(id){
  if(t.file instanceof Blob)return toast("Это твой загруженный файл — он уже хранится локально.");
  delete t.offlineAudio;delete t.offlineSavedAt;await put("tracks",t);
  toast("Офлайн-копия удалена.");
- if(page==="offline")await go("offline",null,false);
+ await go(page,currentPageArg,false);
 }
 async function toggleOfflineMode(){
  offlineMode=!offlineMode;localStorage.setItem("spotidyOfflineMode",offlineMode?"1":"0");
