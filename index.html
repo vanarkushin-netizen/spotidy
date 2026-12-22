@@ -694,6 +694,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
  .open-audio-tools .field{min-width:100%}
 }
 
+.open-audio-credit a{color:#8fdaa7;text-decoration:none}.open-audio-credit a:hover{text-decoration:underline}
 </style>
 </head>
 <body>
@@ -900,7 +901,6 @@ let currentPageArg=null,viewSequence=0,cloudTracksSyncPromise=null,cloudLibraryS
 let offlineMode=localStorage.getItem("spotidyOfflineMode")==="1";
 let appleMusicInstance=null,appleMusicInitPromise=null,appleMusicAuthorized=false,appleMusicMode=false,appleMusicCurrent=null,appleMusicQueue=[],appleMusicQueueIndex=-1,appleMusicMuted=false,appleMusicLastVolume=.8;
 let popularChartsClientCache=null,popularChartsClientCacheAt=0,popularChartsClientPromise=null;
-let openAudioQuery='indie pop',openAudioPage=0,openAudioBusy=false,openAudioHasMore=false;
 let discordPresenceEnabled=localStorage.getItem("spotidyDiscordPresence")==="1";
 let partySyncTimer=null,partyPushTimer=null,partyPollBusy=false,partyApplying=false,partyLastState=0,partyLastPush=0;
 const objectURLCache=new WeakMap();
@@ -952,79 +952,33 @@ async function apiRequest(path,options={}){
  return data;
 }
 
+
 function openAudioLicenseLabel(item){
  const code=String(item.license||"").toLowerCase();
  if(code==="cc0")return "CC0";
  if(code==="pdm")return "Public Domain";
  return "CC "+code.toUpperCase()+(item.license_version?" "+item.license_version:"");
 }
-async function searchOpenAudio(query=null,page=1,append=false){
- const input=$("openAudioSearch");
- const q=String(query||(input&&input.value)||"indie pop").trim()||"indie pop";
- const target=$("openAudioResults");
- if(!target||openAudioBusy)return;
- openAudioBusy=true;
- if(input)input.value=q;
- const button=$("openAudioSearchButton");
- if(button){button.disabled=true;button.textContent="Ищем..."}
- if(!append){
-  target.innerHTML='<div class="empty"><b>Ищем свободную музыку...</b>Проверяем MP3 и лицензии.</div>';
-  window.spotidyOpenAudioResults=[];
-  openAudioPage=0;
- }
- try{
-  const data=await apiRequest("/api/discover/open-audio?q="+encodeURIComponent(q)+"&page="+encodeURIComponent(page));
-  const previous=append?(window.spotidyOpenAudioResults||[]):[];
-  const seen=new Set(previous.map(item=>item.id));
-  const next=(data.results||[]).filter(item=>!seen.has(item.id));
-  window.spotidyOpenAudioResults=previous.concat(next);
-  openAudioQuery=q;
-  openAudioPage=Number(data.page)||page;
-  openAudioHasMore=!!data.has_more;
-  renderOpenAudioResults();
- }catch(error){
-  if(!append)target.innerHTML=empty("Не удалось загрузить MP3",error.message||"Попробуй ещё раз.");
-  else toast("Не удалось загрузить следующую страницу: "+(error.message||error));
- }finally{
-  openAudioBusy=false;
-  if(button){button.disabled=false;button.textContent="Найти MP3"}
- }
-}
-function renderOpenAudioResults(){
- const target=$("openAudioResults"),items=window.spotidyOpenAudioResults||[];
- if(!target)return;
- if(!items.length){
-  target.innerHTML=empty("Подходящих MP3 не найдено","Попробуй другой запрос или жанр.");
-  return;
- }
- const rows=items.map((item,index)=>{
-  const license=openAudioLicenseLabel(item);
-  const cover=item.thumbnail
-   ? '<img src="'+esc(item.thumbnail)+'" alt="" loading="lazy">'
-   : '<div class="open-audio-no-cover">♫</div>';
-  const source=item.provider||"Открытый источник";
-  return '<div class="open-audio-result">'+
-   '<button class="open-audio-play" onclick="playOpenAudioAt('+index+')" title="Слушать в Spotidy" aria-label="Слушать">'+svgIcon("play")+'</button>'+
-   cover+
-   '<div class="open-audio-meta" onclick="playOpenAudioAt('+index+')"><b>'+esc(item.title||"Без названия")+'</b><small>'+esc(item.creator||"Неизвестный автор")+' · '+esc(source)+'</small><small class="open-audio-rights"><a href="'+esc(item.source_url||"https://openverse.org/")+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">Источник</a> · <a href="'+esc(item.license_url||"https://creativecommons.org/")+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">'+esc(license)+'</a></small></div>'+
-   '<button class="offline-action" data-open-audio-add="'+index+'" onclick="addOpenAudioToLibrary('+index+')" title="Добавить в медиатеку">'+svgIcon("plus")+'<span>В медиатеку</span></button>'+
-  '</div>';
- }).join("");
- target.innerHTML='<div class="open-audio-list">'+rows+'</div>'+
-  (openAudioHasMore?'<div style="text-align:center;margin:18px"><button class="btn2" onclick="searchOpenAudio(openAudioQuery,openAudioPage+1,true)">Загрузить ещё</button></div>':'')+
-  '<p class="sub open-audio-footnote">Аудио воспроизводится в плеере Spotidy. Автор, первоисточник и лицензия указаны у каждого трека; перед публичным использованием проверь условия на странице источника.</p>';
-}
-async function importOpenAudioTrack(index){
- const item=(window.spotidyOpenAudioResults||[])[index];
- if(!item)throw new Error("Трек не найден");
- const local=(await all("tracks")).find(track=>track.openverseId===item.id);
+async function importOpenAudioTrack(item){
+ if(!item||!item.id)throw new Error("Трек не найден");
+ const existing=await all("tracks");
+ const local=existing.find(track=>track.openverseId===item.id);
+ const source=item.provider||"Openverse";
  if(local){
   local.remoteAudioUrl=API_BASE+"/api/discover/open-audio/"+encodeURIComponent(item.id)+"/audio";
   local.cover=item.thumbnail||local.cover||"";
+  local.title=item.title||local.title;
+  local.artist=item.creator||local.artist;
+  local.duration=Number(item.duration)||local.duration||0;
+  local.sourceUrl=item.source_url||local.sourceUrl||"";
+  local.license=item.license||local.license||"";
+  local.licenseUrl=item.license_url||local.licenseUrl||"";
+  local.attribution=item.attribution||local.attribution||"";
+  local.externalProvider=source;
+  local.ownerName=source+" · "+openAudioLicenseLabel(item);
   await put("tracks",local);
   return local;
  }
- const source=item.provider||"Openverse";
  const track={
   openverseId:item.id,
   externalProvider:source,
@@ -1049,22 +1003,32 @@ async function importOpenAudioTrack(index){
  track.id=await add("tracks",track);
  return track;
 }
-async function addOpenAudioToLibrary(index){
+async function loadAutomaticOpenAudio(){
+ const target=$("autoMusicTracks");
+ if(!target||window.spotidyAutoAudioLoading)return;
+ window.spotidyAutoAudioLoading=true;
+ target.innerHTML='<div class="empty"><b>Spotidy подбирает музыку...</b>Автоматически загружаем MP3 из открытых источников.</div>';
  try{
-  await importOpenAudioTrack(index);
-  const button=document.querySelector('[data-open-audio-add="'+index+'"]');
-  if(button){button.disabled=true;button.innerHTML=svgIcon("check")+'<span>Добавлено</span>'}
-  toast("Трек добавлен в медиатеку Spotidy.");
-  await renderLibrary();
- }catch(error){toast("Не удалось добавить трек: "+(error.message||error))}
+  const data=await apiRequest("/api/discover/open-audio/automatic");
+  const sourceItems=Array.isArray(data.results)?data.results:[];
+  const imported=[];
+  for(const item of sourceItems){
+   try{imported.push(await importOpenAudioTrack(item))}
+   catch(error){console.warn("Не удалось добавить MP3 из открытого каталога:",error)}
+  }
+  const currentTarget=$("autoMusicTracks");
+  if(!currentTarget||page!=="home")return;
+  currentTarget.innerHTML=imported.length
+   ? '<div class="tracks">'+imported.map((track,index)=>trackHTML(track,index)).join("")+'</div>'
+   : empty("Пока не удалось найти подходящие MP3","Spotidy попробует обновить подборку позже.");
+  if(data.partial)console.warn("Openverse feed частично недоступен:",data.message||"");
+ }catch(error){
+  const currentTarget=$("autoMusicTracks");
+  if(currentTarget)currentTarget.innerHTML=empty("Не удалось автоматически загрузить музыку",error.message||"Подборка появится после восстановления соединения.");
+ }finally{
+  window.spotidyAutoAudioLoading=false;
+ }
 }
-async function playOpenAudioAt(index){
- try{
-  const track=await importOpenAudioTrack(index);
-  await playTrack(track.id);
- }catch(error){toast("Не удалось включить MP3: "+(error.message||error))}
-}
-
 async function getPopularCharts(){
  if(!appleMusicInstance&&!appleMusicInitPromise)getAppleMusicInstance().catch(()=>{});
  if(popularChartsClientCache&&Date.now()-popularChartsClientCacheAt<5*60*1000)return popularChartsClientCache;
@@ -1534,7 +1498,7 @@ function trackHTML(t,i,own=false){
    ? `<span class="offline-action is-saved" title="Файл уже хранится на этом устройстве">${svgIcon("check")}<span>На устройстве</span></span>`
    : `<button class="offline-action" onclick="downloadOffline(${t.id})" title="Скачать трек для офлайн-прослушивания">${svgIcon("download")}<span>Скачать</span></button>`;
  return `<div class="track"><div class="track-index"><span class="track-index-number">${i+1}</span><button class="track-index-play" onclick="event.stopPropagation();playTrack(${t.id})" title="Воспроизвести" aria-label="Воспроизвести">${svgIcon("play")}</button></div><img src="${t.cover?fileURL(t.cover):""}" onerror="this.style.visibility='hidden'">
- <div class="track-info" onclick="playTrack(${t.id})"><b>${esc(t.title)}${offline?` <span class="offline-mark">${svgIcon("download")} ОФЛАЙН</span>`:""}</b><small>${esc(t.artist||"Неизвестный исполнитель")}${t.ownerName?" · "+esc(t.ownerName):""}</small></div>
+ <div class="track-info" onclick="playTrack(${t.id})"><b>${esc(t.title)}${offline?` <span class="offline-mark">${svgIcon("download")} ОФЛАЙН</span>`:""}</b><small>${esc(t.artist||"Неизвестный исполнитель")}${t.ownerName?" · "+esc(t.ownerName):""}</small>${t.openverseId?'<small class="open-audio-credit"><a href="'+esc(t.sourceUrl||"https://openverse.org/")+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">Источник</a> · <a href="'+esc(t.licenseUrl||"https://creativecommons.org/")+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">'+esc((t.license||"Лицензия").toUpperCase())+'</a></small>':""}</div>
  <span class="track-time">${fmt(t.duration)}</span><div class="track-actions">
  ${offlineAction}
  <button class="icon ${(user.favorites||[]).includes(t.id)?"liked":""}" data-like-id="${t.id}" onclick="like(${t.id})" title="В избранное">${svgIcon("heart",(user.favorites||[]).includes(t.id))}</button>
@@ -1598,15 +1562,15 @@ async function render(p,arg){
     <button class="quick-tile" onclick="go('wrapped')"><span class="quick-cover quick-stats">▥</span><b>Моя статистика</b><span class="quick-play">${svgIcon("play")}</span></button>
     <button class="quick-tile" onclick="go('premium')"><span class="quick-cover quick-premium">✦</span><b>Spotidy Premium</b><span class="quick-play">${svgIcon("play")}</span></button>
    </div>
-   <div class="section-head"><div><h2>Музыка из разных источников</h2><p class="sub">Ищи MP3 с открытыми лицензиями и слушай их в плеере Spotidy.</p></div></div>
-   <div class="panel open-audio-panel"><div class="row open-audio-tools"><div class="field"><label>Поиск MP3</label><input id="openAudioSearch" value="indie pop" placeholder="Например: Russian pop, rock, jazz" onkeydown="if(event.keyCode===13)searchOpenAudio()"></div><button class="btn" id="openAudioSearchButton" onclick="searchOpenAudio()">Найти MP3</button></div><div class="row open-audio-tags"><button class="chip" onclick="searchOpenAudio('Russian pop')">Русская музыка</button><button class="chip" onclick="searchOpenAudio('English indie pop')">Англоязычная</button><button class="chip" onclick="searchOpenAudio('electronic music')">Электроника</button><button class="chip" onclick="searchOpenAudio('rock music')">Рок</button></div><div id="openAudioResults"><div class="empty"><b>Загружаем MP3...</b>Ищем записи с открытыми лицензиями.</div></div></div>
+   <div class="section-head"><div><h2>Музыка из разных источников</h2><p class="sub">Spotidy сам находит и добавляет MP3 из каталогов открытой музыки.</p></div></div>
+   <div class="panel open-audio-panel"><div id="autoMusicTracks"><div class="empty"><b>Загружаем MP3...</b>Spotidy автоматически собирает подборку.</div></div></div>
    <div class="section-head"><h2>Недавно добавленные</h2><button onclick="go('catalog')">Смотреть всё</button></div>
    <div class="cards">${latest.map(card).join("")||empty("Пока нет музыки","Загрузи первый трек или открой общий каталог.")}</div>
    <div class="section-head"><h2>Твои плейлисты</h2><button onclick="createPlaylist()">＋ Создать</button></div>
    <div class="cards">${ps.map(p=>`<div class="card" onclick="go('playlist',${p.id})"><div class="cover">♫</div><b>${esc(p.name)}</b><small>${(p.trackIds||[]).length} треков</small></div>`).join("")||empty("Нет плейлистов","Создай свой первый плейлист.")}</div>
    <div class="section-head"><h2>В музыке сообщества</h2><button onclick="go('catalog')">Открыть общий каталог</button></div>
    <div class="tracks">${community.map((t,i)=>trackHTML(t,i)).join("")||empty("Каталог пока пуст","Загрузи первый трек — он станет доступен всем пользователям.")}</div>`;
-   searchOpenAudio("indie pop",1,false);
+   loadAutomaticOpenAudio();
  }else if(p==="catalog"){
   let sorted=ts.filter(t=>!t.openverseId).slice().sort((a,b)=>b.created-a.created);
   c.innerHTML=`<div class="section-head"><div><h1>Общий каталог</h1><p class="sub">Музыка, которую загрузили пользователи Spotidy.</p></div><button class="btn2" onclick="refreshCatalog()">↻ Обновить</button></div><div class="tracks">${sorted.map((t,i)=>trackHTML(t,i,t.owner===user.id)).join("")||empty("Пока нет опубликованных треков","Загрузи свою музыку, чтобы она появилась здесь.")}</div>`;
