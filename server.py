@@ -71,9 +71,20 @@ def strip_mp3_metadata(raw):
     return data
 
 
+def looks_like_mp3_frame_stream(data):
+    sample = data[:2048]
+    for index in range(max(0, len(sample) - 1)):
+        first, second = sample[index], sample[index + 1]
+        if first == 0xff and (second & 0xe0) == 0xe0 and ((second >> 3) & 0x03) != 0x01:
+            return True
+    return False
+
+
 def track_audio_fingerprint(raw, audio_type):
     audio_bytes = bytes(raw or b"")
-    if (audio_type or "").lower() in {"audio/mpeg", "audio/mp3"}:
+    mime = (audio_type or "").lower()
+    # Inspect the bytes too: a renamed MP3 may be sent with an incorrect browser MIME type.
+    if mime in {"audio/mpeg", "audio/mp3"} or audio_bytes.startswith(b"ID3") or looks_like_mp3_frame_stream(audio_bytes):
         stripped = strip_mp3_metadata(audio_bytes)
         if stripped:
             audio_bytes = stripped
