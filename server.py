@@ -673,6 +673,124 @@ def delete_track(track_id: str, u=Depends(current_user)):
         )
     return {"ok": True}
 
+def catalog_track_payload(x):
+    return {
+        "id":x["id"],"owner_id":x["owner_id"],"owner_name":x["owner_name"],
+        "title":x["title"],"artist":x["artist"],"album":x["album"],
+        "genre":x["genre"],"lyrics":x["lyrics"],"duration":x["duration"],
+        "audio_url":"/api/public/tracks/"+x["id"]+"/audio",
+        "cover_url":"/api/public/tracks/"+x["id"]+"/cover" if x["cover_data"] is not None else None,
+        "created":x["created"],
+    }
+
+@app.get("/api/catalog")
+def paged_catalog(limit: int = 36, offset: int = 0, q: str = "", u=Depends(current_user)):
+    # Only send the metadata needed for the visible catalog/search page.
+    limit = max(1, min(int(limit), 60))
+    offset = max(0, min(int(offset), 1000000))
+    query = str(q or "").strip()[:100]
+    pattern = "%"+query+"%"
+    where = "t.approved=TRUE AND (%s='' OR concat_ws(' ',t.title,t.artist,t.album,t.genre,u.username) ILIKE %s)"
+    with db_conn() as conn:
+        total_row = conn.execute(
+            "SELECT COUNT(*) AS total FROM tracks t JOIN users u ON u.id=t.owner_id WHERE "+where,
+            (query,pattern)
+        ).fetchone()
+        rows = conn.execute(
+            "SELECT t.*,u.username AS owner_name FROM tracks t JOIN users u ON u.id=t.owner_id WHERE "+where+
+            " ORDER BY t.created DESC LIMIT %s OFFSET %s",
+            (query,pattern,limit,offset)
+        ).fetchall()
+    return {
+        "items":[catalog_track_payload(x) for x in rows],
+        "total":int(total_row["total"] if total_row else 0),
+        "limit":limit,"offset":offset
+    }
+
+@app.get("/api/discover")
+def discover_for_user(hour: int = 12, u=Depends(current_user)):
+    # Discovery runs here, not in the browser. Work is capped to the newest 320
+    # approved tracks so large libraries do not require a full browser-side sort.
+    hour = max(0, min(int(hour), 23))
+    with db_conn() as conn:
+        library = conn.execute(
+            "SELECT favorite_ids,history_ids FROM user_library WHERE user_id=%s",
+            (u["id"],)
+        ).fetchone()
+        rows = conn.execute(
+            """SELECT t.*,u.username AS owner_name FROM tracks t
+               JOIN users u ON u.id=t.owner_id
+               WHERE t.approved=TRUE ORDER BY t.created DESC LIMIT 320"""
+        ).fetchall()
+
+    favorites = list((library or {}).get("favorite_ids") or [])
+    history_ids = list((library or {}).get("history_ids") or [])
+    by_id = {x["id"]:x for x in rows}
+    recent_rows = [by_id[x] for x in history_ids[:40] if x in by_id]
+    favorite_rows = [by_id[x] for x in favorites[:60] if x in by_id]
+
+    genre_counts = {}
+    for item in recent_rows + favorite_rows:
+        genre = str(item.get("genre") or "").strip().lower()
+        if genre:
+            genre_counts[genre] = genre_counts.get(genre, 0) + 1
+    preferred_genre = max(genre_counts, key=genre_counts.get) if genre_counts else ""
+    listened_artists = {
+        str(x.get("artist") or "").strip().lower()
+        for x in recent_rows + favorite_rows if x.get("artist")
+    }
+
+    week_key = time.strftime("%Y-%W", time.gmtime())
+    def stable_order(item, seed):
+        key = str(item["id"]) + ":" + str(seed)
+        return hashlib.sha256(key.encode("utf-8")).hexdigest()
+
+    history_set = set(history_ids)
+    favorite_set = set(favorites)
+    weekly_candidates = [
+        x for x in rows if x["id"] not in history_set and x["id"] not in favorite_set
+    ]
+    if len(weekly_candidates) < 5:
+        weekly_candidates = [x for x in rows if x["id"] not in history_set]
+    if not weekly_candidates:
+        weekly_candidates = rows
+    weekly = sorted(weekly_candidates, key=lambda x:stable_order(x,week_key))[:12]
+
+    now = int(time.time())
+    release_candidates = [
+        x for x in rows
+        if str(x.get("artist") or "").strip().lower() in listened_artists
+        and now-int(x.get("created") or 0) <= 45*86400
+    ]
+    if len(release_candidates) < 4:
+        release_candidates = [x for x in rows if now-int(x.get("created") or 0) <= 45*86400]
+    if not release_candidates:
+        release_candidates = rows
+    release = sorted(release_candidates, key=lambda x:(-int(x.get("created") or 0),stable_order(x,week_key)))[:12]
+
+    morning = ["chill","acoustic","ambient","lofi","jazz","класс","спокой","акуст"]
+    daytime = ["pop","dance","hip","electro","поп","танц","рэп"]
+    evening = ["rock","indie","pop","electro","рок","инди"]
+    night = ["ambient","lofi","jazz","classical","chill","лоуфай","джаз","класс"]
+    desired = morning if hour < 11 else daytime if hour < 17 else evening if hour < 21 else night
+    day_candidates = [
+        x for x in rows
+        if any(tag in str(x.get("genre") or "").lower() for tag in desired)
+        or (preferred_genre and str(x.get("genre") or "").lower() == preferred_genre)
+    ]
+    if len(day_candidates) < 4:
+        day_candidates = rows
+    day_key = time.strftime("%Y-%m-%d", time.gmtime()) + ":" + str(hour//4)
+    daylist = sorted(day_candidates, key=lambda x:stable_order(x,day_key))[:12]
+
+    return {
+        "weekly":[catalog_track_payload(x) for x in weekly],
+        "release":[catalog_track_payload(x) for x in release],
+        "daylist":[catalog_track_payload(x) for x in daylist],
+        "hour":hour,
+        "based_on":"history_and_favorites"
+    }
+
 @app.get("/api/tracks")
 def list_tracks(u=Depends(current_user)):
     with db_conn() as conn:
