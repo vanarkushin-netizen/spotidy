@@ -660,6 +660,10 @@ def admin_update_track(track_id: str, body: AdminTrackUpdate, u=Depends(current_
             raise HTTPException(404,"Трек не найден")
         write_admin_log(conn,u,"Трек одобрен" if body.approved else "Трек отклонён",
             "Трек",track_id,row["title"]+" — "+row["artist"]+(("; Причина: "+note) if note else ""))
+        if body.approved:
+            followers=conn.execute("SELECT follower_id FROM artist_follows WHERE artist_id=(SELECT owner_id FROM tracks WHERE id=%s)",(track_id,)).fetchall()
+            for follower in followers:
+                add_notification(conn,follower["follower_id"],"release","Новый релиз",row["artist"]+" выпустил(а) трек «"+row["title"]+"».",track_id)
     return {"ok":True,"status":status,"moderation_note":note}
 
 @app.delete("/api/admin/tracks/{track_id}")
@@ -852,6 +856,7 @@ def send_message(body: MessageBody, u=Depends(current_user)):
             raise HTTPException(400, "Нельзя отправить сообщение самому себе")
         mid = str(uuid.uuid4())
         conn.execute("INSERT INTO messages(id,sender_id,recipient_id,body,created) VALUES(%s,%s,%s,%s,%s)", (mid,u["id"],x["id"],body.body.strip(),int(time.time())))
+        add_notification(conn,x["id"],"message","Новое сообщение",u["username"]+": "+body.body.strip()[:300],u["username"])
     return {"ok":True,"id":mid}
 
 @app.get("/api/playlists")
