@@ -306,7 +306,7 @@ def fetch_apple_popular_chart(market):
                     query_id = urllib.parse.parse_qs(parsed_url.query).get("i", [""])[0]
                     music_id = raw_id if raw_id.isdigit() else (query_id if query_id.isdigit() else "")
                     if not music_id:
-                        path_match = re.search(r"/(\\d+)(?:$|/)", parsed_url.path)
+                        path_match = re.search(r"/(\d+)(?:$|/)", parsed_url.path)
                         music_id = path_match.group(1) if path_match else ""
                     songs.append({
                         "id": raw_id or f"{code}-{rank}",
