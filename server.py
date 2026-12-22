@@ -101,6 +101,8 @@ def init_db():
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS banner TEXT",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS artist_name TEXT NOT NULL DEFAULT ''",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS artist_bio TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS artist_since BIGINT NOT NULL DEFAULT 0",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS verified BOOLEAN NOT NULL DEFAULT FALSE",
         "DROP TABLE IF EXISTS external_tracks",
         """CREATE TABLE IF NOT EXISTS user_library (
             user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -127,6 +129,7 @@ def init_db():
         "ALTER TABLE tracks ADD COLUMN IF NOT EXISTS review_status TEXT NOT NULL DEFAULT 'approved'",
         "ALTER TABLE tracks ADD COLUMN IF NOT EXISTS moderation_note TEXT NOT NULL DEFAULT ''",
         "ALTER TABLE tracks ADD COLUMN IF NOT EXISTS reviewed BIGINT",
+        "UPDATE users SET artist_since=COALESCE((SELECT MIN(created) FROM tracks WHERE owner_id=users.id),0) WHERE artist_since=0 AND EXISTS(SELECT 1 FROM tracks WHERE owner_id=users.id)",
         "UPDATE tracks SET review_status=CASE WHEN approved THEN 'approved' ELSE 'pending' END WHERE review_status='approved' AND approved=FALSE",
         """CREATE TABLE IF NOT EXISTS playlists (
             id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id), name TEXT NOT NULL,
@@ -135,7 +138,15 @@ def init_db():
         )""",
         "ALTER TABLE playlists ADD COLUMN IF NOT EXISTS folder TEXT NOT NULL DEFAULT ''",
         "ALTER TABLE playlists ADD COLUMN IF NOT EXISTS collaborators JSONB NOT NULL DEFAULT '[]'::jsonb",
-        """CREATE TABLE IF NOT EXISTS artist_follows (
+        """CREATE TABLE IF NOT EXISTS artist_follows (        """CREATE TABLE IF NOT EXISTS artist_verification_requests (
+            id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            reason TEXT NOT NULL, evidence_links TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'pending', created BIGINT NOT NULL,
+            reviewed BIGINT, reviewed_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+            review_note TEXT NOT NULL DEFAULT ''
+        )""",
+        "CREATE UNIQUE INDEX IF NOT EXISTS artist_verification_one_pending_idx ON artist_verification_requests(user_id) WHERE status='pending'",
+
             follower_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             artist_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             created BIGINT NOT NULL, PRIMARY KEY(follower_id,artist_id)
@@ -289,7 +300,13 @@ def current_user(authorization: Optional[str] = Header(default=None)):
     return row
 
 def public_user(x):
-    return {"id":x["id"],"username":x["username"],"role":x.get("role","user"),"premium":bool(x.get("premium",False)),"bio":x.get("bio",""),"avatar":x.get("avatar"),"banner":x.get("banner"),"artist_name":x.get("artist_name",""),"artist_bio":x.get("artist_bio",""),"created":x.get("created",0)}
+    artist_name = x.get("artist_name","") or ""
+    artist_since = int(x.get("artist_since") or 0)
+    is_artist = bool(artist_since or artist_name.strip())
+    return {"id":x["id"],"username":x["username"],"role":x.get("role","user"),"premium":bool(x.get("premium",False)),
+        "bio":x.get("bio",""),"avatar":x.get("avatar"),"banner":x.get("banner"),
+        "artist_name":artist_name,"artist_bio":x.get("artist_bio",""),"artist_since":artist_since,
+        "is_artist":is_artist,"verified":bool(x.get("verified",False)),"created":x.get("created",0)}
 
 class AuthBody(BaseModel):
     username: str = Field(min_length=3, max_length=24)
@@ -316,6 +333,14 @@ class ProfileBody(BaseModel):
     banner: Optional[str] = Field(default=None, max_length=3200000)
     artist_name: str = Field(default="", max_length=80)
     artist_bio: str = Field(default="", max_length=1000)
+
+class ArtistVerificationBody(BaseModel):
+    reason: str = Field(min_length=10, max_length=1500)
+    evidence_links: str = Field(default="", max_length=2000)
+
+class ArtistVerificationDecision(BaseModel):
+    approved: bool
+    note: str = Field(default="", max_length=1000)
 
 class LibraryStateBody(BaseModel):
     favorite_ids: list[str] = Field(default_factory=list, max_length=1000)
@@ -800,28 +825,28 @@ def count_track_play(track_id: str, u=Depends(current_user)):
 def list_artists(u=Depends(current_user)):
     with db_conn() as conn:
         rows = conn.execute(
-            """SELECT users.id,users.username,users.artist_name,users.artist_bio,
-                      users.avatar,users.banner,users.created,COUNT(tracks.id)::int AS track_count,
+            """SELECT users.id,users.artist_name,users.artist_bio,users.avatar,users.banner,
+                      users.artist_since,users.verified,users.created,
+                      COUNT(tracks.id)::int AS track_count,
                       COALESCE(SUM(tracks.play_count),0)::bigint AS total_plays,
                       (SELECT COUNT(*)::int FROM artist_follows WHERE artist_id=users.id) AS follower_count
                FROM users LEFT JOIN tracks ON tracks.owner_id=users.id AND tracks.approved=TRUE
-               WHERE users.blocked=FALSE AND
-                     (users.artist_name<>'' OR EXISTS(
-                        SELECT 1 FROM tracks t2 WHERE t2.owner_id=users.id AND t2.approved=TRUE))
+               WHERE users.blocked=FALSE AND (users.artist_since>0 OR users.artist_name<>'')
                GROUP BY users.id ORDER BY total_plays DESC,users.created DESC"""
         ).fetchall()
-    return [{"id":x["id"],"username":x["username"],"artist_name":x["artist_name"],
-        "artist_bio":x["artist_bio"],"avatar":x["avatar"],"banner":x["banner"],
-        "created":x["created"],"track_count":int(x["track_count"] or 0),
-        "total_plays":int(x["total_plays"] or 0),"follower_count":int(x["follower_count"] or 0)} for x in rows]
+    return [{"id":x["id"],"artist_name":x["artist_name"],"artist_bio":x["artist_bio"],
+        "avatar":x["avatar"],"banner":x["banner"],"artist_since":int(x["artist_since"] or 0),
+        "verified":bool(x["verified"]),"created":x["created"],
+        "track_count":int(x["track_count"] or 0),"total_plays":int(x["total_plays"] or 0),
+        "follower_count":int(x["follower_count"] or 0)} for x in rows]
 
 @app.get("/api/artists/{artist_id}")
 def get_artist(artist_id: str, u=Depends(current_user)):
     with db_conn() as conn:
-        artist=conn.execute("SELECT * FROM users WHERE id=%s AND blocked=FALSE",(artist_id,)).fetchone()
+        artist=conn.execute("SELECT * FROM users WHERE id=%s AND blocked=FALSE AND (artist_since>0 OR artist_name<>'')",(artist_id,)).fetchone()
         if not artist: raise HTTPException(404,"Исполнитель не найден")
         tracks=conn.execute(
-            """SELECT tracks.*,users.username AS owner_name FROM tracks
+            """SELECT tracks.*,COALESCE(NULLIF(users.artist_name,''),'Исполнитель') AS owner_name,users.verified AS owner_verified FROM tracks
                JOIN users ON users.id=tracks.owner_id
                WHERE tracks.owner_id=%s AND tracks.approved=TRUE ORDER BY tracks.created DESC""",
             (artist_id,)
@@ -1085,6 +1110,7 @@ async def upload_track(meta: str = Form(...), audio: UploadFile=File(...), cover
         conn.execute("""INSERT INTO tracks(id,owner_id,title,artist,album,genre,lyrics,duration,audio_data,audio_type,cover_data,cover_type,created,approved,review_status)
             VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,FALSE,'pending')""",
             (tid,u["id"],data.title,data.artist,data.album,data.genre,data.lyrics,data.duration,raw,audio_type,cover_raw,cover_type,now))
+        conn.execute("UPDATE users SET artist_since=CASE WHEN artist_since=0 THEN %s ELSE artist_since END WHERE id=%s",(now,u["id"]))
     return {"id":tid,"ok":True,"status":"pending","message":"Трек отправлен на модерацию."}
 
 @app.put("/api/tracks/{track_id}")
@@ -1124,7 +1150,7 @@ def delete_track(track_id: str, u=Depends(current_user)):
 
 def catalog_track_payload(x):
     return {
-        "id":x["id"],"owner_id":x["owner_id"],"owner_name":x["owner_name"],
+        "id":x["id"],"owner_id":x["owner_id"],"owner_name":x.get("owner_name","Исполнитель"),"owner_verified":bool(x.get("owner_verified",False)),
         "title":x["title"],"artist":x["artist"],"album":x["album"],
         "genre":x["genre"],"lyrics":x["lyrics"],"duration":x["duration"],
         "play_count":int(x.get("play_count") or 0),
@@ -1150,7 +1176,7 @@ def paged_catalog(limit: int = 36, offset: int = 0, q: str = "", mine: bool = Fa
             params
         ).fetchone()
         rows = conn.execute(
-            "SELECT t.*,u.username AS owner_name FROM tracks t JOIN users u ON u.id=t.owner_id WHERE "+where+
+            "SELECT t.*,COALESCE(NULLIF(u.artist_name,''),'Исполнитель') AS owner_name,u.verified AS owner_verified FROM tracks t JOIN users u ON u.id=t.owner_id WHERE "+where+
             " ORDER BY t.created DESC LIMIT %s OFFSET %s",
             params+(limit,offset)
         ).fetchall()
@@ -1262,7 +1288,7 @@ def discover_for_user(hour: int = 12, u=Depends(current_user)):
 @app.get("/api/tracks")
 def list_tracks(u=Depends(current_user)):
     with db_conn() as conn:
-        rows = conn.execute("""SELECT t.*, u.username AS owner_name FROM tracks t JOIN users u ON u.id=t.owner_id
+        rows = conn.execute("""SELECT t.*, COALESCE(NULLIF(u.artist_name,''),'Исполнитель') AS owner_name,u.verified AS owner_verified FROM tracks t JOIN users u ON u.id=t.owner_id
             WHERE t.approved=TRUE ORDER BY t.created DESC""").fetchall()
     return [{"id":x["id"],"owner_id":x["owner_id"],"owner_name":x["owner_name"],"title":x["title"],"artist":x["artist"],"album":x["album"],"genre":x["genre"],"lyrics":x["lyrics"],"duration":x["duration"],"audio_url":"/api/tracks/"+x["id"]+"/audio","cover_url":"/api/tracks/"+x["id"]+"/cover" if x["cover_data"] is not None else None,"created":x["created"]} for x in rows]
 
