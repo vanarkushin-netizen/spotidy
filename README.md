@@ -64,3 +64,10 @@ py discord_presence.py
 - При запуске клиент синхронизирует свежую часть общего каталога и собственные загрузки. Дополнительные записи подгружаются по мере открытия каталога, поиска, плейлистов, избранного и истории.
 - Воспроизведение, декодирование и вывод звука остаются в браузере — это работа HTML Audio API. Аудиофайл запрашивается у сервера только при прослушивании.
 - Service Worker использует новую версию кеша приложения, чтобы обновления интерфейса не застревали в старой копии.
+
+
+## Track moderation and creator controls
+
+New uploads enter the moderation queue and stay private until the owner approves them. The owner dashboard keeps separate views for pending, published, rejected, and all tracks; reviewed tracks remain available for listening, unpublishing, republishing, or deletion. Creators can see each track's moderation state and delete their own uploads from their library.
+
+Published tracks increment a server-side play counter after playback successfully starts. Artist pages show the creator's published track count and combined plays.
