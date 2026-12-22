@@ -1653,7 +1653,7 @@ def share_track(track_id: str):
 @app.get("/api/share/playlist/{playlist_id}")
 def share_playlist(playlist_id: str):
     with db_conn() as conn:
-        p=conn.execute("""SELECT playlists.*,users.username AS owner_name FROM playlists
+        p=conn.execute("""SELECT playlists.*,COALESCE(NULLIF(users.artist_name,''),'Пользователь') AS owner_name FROM playlists
             JOIN users ON users.id=playlists.owner_id WHERE playlists.id=%s AND playlists.public=TRUE""",(playlist_id,)).fetchone()
         if not p: raise HTTPException(404,"Публичный плейлист не найден")
         ids=list(p["track_ids"] or [])
