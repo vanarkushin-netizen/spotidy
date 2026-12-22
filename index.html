@@ -871,6 +871,8 @@ let queue=[],qi=0,current=null,shuffle=false,repeat=false,history=[],sleepTimer=
 let backStack=[],forwardStack=[],toastTimer,libraryType="all";
 let currentPageArg=null,viewSequence=0,cloudTracksSyncPromise=null,cloudLibrarySaveTimer=null,searchTimer=null,globalSearchTimer=null,searchRevision=0,trackLoadSequence=0;
 let offlineMode=localStorage.getItem("spotidyOfflineMode")==="1";
+let appleMusicInstance=null,appleMusicInitPromise=null,appleMusicAuthorized=false,appleMusicMode=false,appleMusicCurrent=null,appleMusicQueue=[],appleMusicQueueIndex=-1,appleMusicMuted=false,appleMusicLastVolume=.8;
+let popularChartsClientCache=null,popularChartsClientCacheAt=0,popularChartsClientPromise=null;
 let discordPresenceEnabled=localStorage.getItem("spotidyDiscordPresence")==="1";
 let partySyncTimer=null,partyPushTimer=null,partyPollBusy=false,partyApplying=false,partyLastState=0,partyLastPush=0;
 const objectURLCache=new WeakMap();
@@ -921,19 +923,160 @@ async function apiRequest(path,options={}){
  if(!response.ok)throw new Error(data.detail||data.message||("Ошибка сервера "+response.status));
  return data;
 }
+async function getPopularCharts(){
+ if(popularChartsClientCache&&Date.now()-popularChartsClientCacheAt<5*60*1000)return popularChartsClientCache;
+ if(popularChartsClientPromise)return popularChartsClientPromise;
+ popularChartsClientPromise=apiRequest("/api/discover/popular").then(data=>{
+  popularChartsClientCache=data;popularChartsClientCacheAt=Date.now();return data;
+ }).finally(()=>{popularChartsClientPromise=null});
+ return popularChartsClientPromise;
+}
+async function loadMusicKitScript(){
+ if(window.MusicKit)return;
+ await new Promise((resolve,reject)=>{
+  let settled=false;
+  const done=()=>{if(settled)return;settled=true;resolve()};
+  const fail=()=>{if(settled)return;settled=true;reject(new Error("Не удалось загрузить MusicKit от Apple"))};
+  document.addEventListener("musickitloaded",done,{once:true});
+  const script=document.createElement("script");
+  script.src="https://js-cdn.music.apple.com/musickit/v3/musickit.js";
+  script.async=true;script.onerror=fail;document.head.appendChild(script);
+  if(window.MusicKit)done();
+ });
+}
+async function getAppleMusicInstance(){
+ if(appleMusicInstance)return appleMusicInstance;
+ if(!appleMusicInitPromise){
+  appleMusicInitPromise=(async()=>{
+   const tokenData=await apiRequest("/api/apple-music/developer-token");
+   if(!tokenData.developer_token)throw new Error("Render не вернул Apple Music developer token");
+   await loadMusicKitScript();
+   await window.MusicKit.configure({
+    developerToken:tokenData.developer_token,
+    app:{name:"Spotidy",build:"2026.12.22"}
+   });
+   const music=window.MusicKit.getInstance();
+   music.addEventListener("playbackStateDidChange",()=>{
+    if(appleMusicMode){
+     updatePlay();updateAppleMusicProgress();
+     const playing=!!music.player?.isPlaying;
+     updateDiscordPresence(!playing);updateDiscordActivity(!playing);
+     const state=music.player?.playbackState;
+     if(state===window.MusicKit?.PlaybackStates?.ended||state===5){
+      if(repeat)playAppleMusicQueueIndex(appleMusicQueueIndex,true);
+      else playNextAppleMusicTrack();
+     }
+    }
+   });
+   music.addEventListener("playbackTimeDidChange",updateAppleMusicProgress);
+   music.addEventListener("nowPlayingItemDidChange",updateAppleMusicProgress);
+   appleMusicInstance=music;
+   return music;
+  })().catch(error=>{appleMusicInitPromise=null;throw error});
+ }
+ return appleMusicInitPromise;
+}
+async function connectAppleMusic(){
+ const button=$("appleMusicConnect"),status=$("appleMusicStatus");
+ if(button){button.disabled=true;button.textContent="Подключаем..."}
+ if(status)status.textContent="Готовим безопасное соединение с Apple Music...";
+ try{
+  const music=await getAppleMusicInstance();
+  await music.authorize();
+  appleMusicAuthorized=true;
+  if(status)status.textContent="Apple Music подключён в этом браузере. Можно слушать хиты через нижний плеер.";
+  toast("Apple Music подключён!");
+  return true;
+ }catch(error){
+  if(status)status.textContent=String(error?.message||error);
+  toast("Не удалось подключить Apple Music: "+String(error?.message||error));
+  return false;
+ }finally{
+  if(button){button.disabled=false;button.textContent=appleMusicAuthorized?"Apple Music подключён":"Подключить Apple Music"}
+ }
+}
+function updateAppleMusicProgress(){
+ if(!appleMusicMode||!appleMusicInstance)return;
+ const player=appleMusicInstance.player;
+ const position=Math.max(0,Number(player?.currentPlaybackTime)||0);
+ const duration=Math.max(0,Number(player?.currentPlaybackDuration)||0);
+ if($("seek"))$("seek").value=duration?position/duration*1000:0;
+ if($("elapsed"))$("elapsed").textContent=fmt(position);
+ if($("duration"))$("duration").textContent=fmt(duration);
+}
+function updateAppleMusicPlayerMeta(song){
+ appleMusicCurrent=song;
+ $("pTitle").textContent=song.title||"Apple Music";
+ $("pArtist").textContent=(song.artist||"Неизвестный исполнитель")+" · Apple Music";
+ $("pCover").src=song.artwork_url||"";
+ $("pLike").style.display="none";
+}
+async function playAppleMusicQueueIndex(index,restart=false){
+ if(!appleMusicQueue.length)return toast("Очередь Apple Music пуста");
+ const song=appleMusicQueue[index];if(!song)return;
+ try{
+  const music=await getAppleMusicInstance();
+  if(!appleMusicAuthorized){await music.authorize();appleMusicAuthorized=true}
+  const descriptor=song.music_id?{song:String(song.music_id)}:{url:song.store_url};
+  if(!descriptor.song&&!descriptor.url)throw new Error("У песни нет Apple Music ID");
+  if(!appleMusicMode)audio.pause();
+  await music.setQueue(descriptor);
+  appleMusicMode=true;appleMusicQueueIndex=index;
+  updateAppleMusicPlayerMeta(song);
+  if(restart||!music.player?.isPlaying)await music.play();
+  updatePlay();updateAppleMusicProgress();
+  updateDiscordPresence(false);updateDiscordActivity(false);
+ }catch(error){
+  console.error("MusicKit playback:",error);
+  toast("Apple Music не смог запустить трек: "+String(error?.message||error));
+ }
+}
+function playPopularTrackAt(index,source="popular"){
+ const list=source==="home"?window.spotidyHomePopularSongs:window.spotidyPopularVisibleSongs;
+ if(!Array.isArray(list)||!list[index])return toast("Песня не найдена в чарте");
+ appleMusicQueue=list.slice();
+ return playAppleMusicQueueIndex(index,true);
+}
+function playNextAppleMusicTrack(){
+ if(!appleMusicQueue.length)return;
+ const index=shuffle?Math.floor(Math.random()*appleMusicQueue.length):(appleMusicQueueIndex+1)%appleMusicQueue.length;
+ playAppleMusicQueueIndex(index,true);
+}
+function stopAppleMusicMode(){
+ if(appleMusicMode&&appleMusicInstance)Promise.resolve(appleMusicInstance.pause()).catch(()=>{});
+ appleMusicMode=false;appleMusicCurrent=null;appleMusicQueue=[];appleMusicQueueIndex=-1;
+ $("pLike").style.display="";
+}
+async function loadHomePopularCharts(){
+ const target=$("homePopular");if(!target)return;
+ try{
+  const data=await getPopularCharts();
+  const ru=(data.markets||[]).find(m=>m.code==="ru")?.tracks||[];
+  const en=(data.markets||[]).filter(m=>m.language_group==="en").flatMap(m=>m.tracks||[]);
+  const seen=new Set(),songs=[];
+  for(const song of [...ru.slice(0,5),...en.slice(0,7)]){
+   const key=(song.music_id||song.id||song.title+"-"+song.artist).toString();
+   if(seen.has(key))continue;seen.add(key);songs.push(song);
+  }
+  window.spotidyHomePopularSongs=songs;
+  target.innerHTML=songs.length?`<div class="popular-home-grid">${songs.map((song,i)=>`<div class="popular-home-card"><img src="${esc(song.artwork_url||"")}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div class="popular-home-info"><b>${esc(song.title)}</b><small>${esc(song.artist)} · ${esc(song.market_label)}</small><span class="apple-music-label">Apple Music</span></div><button class="popular-listen" onclick="playPopularTrackAt(${i},'home')" title="Слушать в Spotidy" aria-label="Слушать в Spotidy">${svgIcon("play")}</button></div>`).join("")}</div>` : empty("Пока нет популярных песен","Попробуй открыть чарты чуть позже.");
+ }catch(error){target.innerHTML=empty("Популярные песни пока недоступны",esc(error.message))}
+}
 function sendDiscordPresence(payload){
  return fetch(DISCORD_PRESENCE_URL+"/presence",{
   method:"POST",mode:"cors",cache:"no-store",credentials:"omit",keepalive:true,
   headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)
  }).catch(()=>null);
 }
-function updateDiscordPresence(paused=audio.paused){
+function getActivePlaybackTrack(){return appleMusicMode?appleMusicCurrent:current}
+function getActivePlaybackPosition(){return appleMusicMode?Number(appleMusicInstance?.player?.currentPlaybackTime)||0:Number(audio.currentTime)||0}
+function updateDiscordPresence(paused=appleMusicMode?!appleMusicInstance?.player?.isPlaying:audio.paused){
  if(!discordPresenceEnabled)return;
- if(!current)return sendDiscordPresence({clear:true});
- const position=Math.max(0,Number(audio.currentTime)||0);
+ const track=getActivePlaybackTrack();if(!track)return sendDiscordPresence({clear:true});
+ const position=Math.max(0,getActivePlaybackPosition());
  sendDiscordPresence({
-  title:String(current.title||"Spotidy").slice(0,128),
-  artist:String(current.artist||"").slice(0,96),
+  title:String(track.title||"Spotidy").slice(0,128),
+  artist:String(track.artist||"").slice(0,96),
   playing:!paused,paused:!!paused,position,
   startedAt:Math.floor(Date.now()-position*1000)
  });
@@ -993,11 +1136,12 @@ async function connectDiscordActivity(){
   if(btn){btn.textContent="Повторить подключение";btn.disabled=false}
  }finally{discordActivityConnecting=false}
 }
-async function updateDiscordActivity(paused=audio.paused){
- if(!discordActivitySdk||!discordActivityAuth||!current)return;
+async function updateDiscordActivity(paused=appleMusicMode?!appleMusicInstance?.player?.isPlaying:audio.paused){
+ const activeTrack=getActivePlaybackTrack();
+ if(!discordActivitySdk||!discordActivityAuth||!activeTrack)return;
  try{
-  const artist=String(current.artist||"Неизвестный исполнитель").slice(0,128);
-  const title=String(current.title||"Spotidy").slice(0,128);
+  const artist=String(activeTrack.artist||"Неизвестный исполнитель").slice(0,128);
+  const title=String(activeTrack.title||"Spotidy").slice(0,128);
   await discordActivitySdk.commands.setActivity({activity:{
    type:2,details:title,state:paused?"Пауза · "+artist:artist
   }});
