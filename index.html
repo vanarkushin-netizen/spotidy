@@ -656,6 +656,50 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 
 @media(max-width:850px){.track-index{width:18px}.track-index-play{width:18px;height:22px}}
 @media(max-width:500px){.track-index{width:17px}.track-index-play{width:17px}}
+
+/* Spotidy Studio 2026 */
+button,.card,.track,.library-item,.quick-tile,.nav,.chip,.feature-card{transition:background .2s ease,color .2s ease,border-color .2s ease,transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .22s ease,opacity .2s ease}
+.card{animation:spotidyRise .42s both;transform-origin:center}.card:hover{transform:translateY(-5px);box-shadow:0 16px 34px #0006}
+.track{animation:spotidyFade .25s both}.track:hover{transform:translateX(3px)}
+.quick-tile:hover,.feature-card:hover{transform:translateY(-3px);box-shadow:0 12px 30px #0005}
+.nav:active,.btn:active,.btn2:active,.icon:active{transform:scale(.96)}
+.hero,.wrapped-hero{position:relative;isolation:isolate}
+.hero:after,.wrapped-hero:after{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(circle at 85% 20%,#ffffff18,transparent 30%),linear-gradient(115deg,transparent 45%,#ffffff08);pointer-events:none}
+.hero-art,.wrapped-disc{animation:spotidyFloat 5s ease-in-out infinite}
+.feature-card:hover .feature-icon{transform:rotate(-8deg) scale(1.09);box-shadow:0 0 25px #1ed76025}
+@keyframes spotidyRise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes spotidyFade{from{opacity:0}to{opacity:1}}
+@keyframes spotidyFloat{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-9px) rotate(2deg)}}
+.discover-hero{background:linear-gradient(120deg,#0b4b2d,#174f70 52%,#251c51);padding:30px;border-radius:14px;min-height:230px;display:flex;align-items:center;justify-content:space-between;gap:20px;overflow:hidden;position:relative}
+.discover-hero h1{font-size:clamp(34px,5vw,58px);letter-spacing:-1.7px;margin:12px 0}
+.discover-orbit{width:180px;height:180px;flex:0 0 180px;border:1px solid #ffffff55;border-radius:50%;display:grid;place-items:center;position:relative;animation:spotidyFloat 6s ease-in-out infinite}
+.discover-orbit:before,.discover-orbit:after{content:"";position:absolute;inset:18px;border:1px solid #ffffff38;border-radius:50%}
+.discover-orbit:after{inset:42px;border-color:#1ed76088;box-shadow:0 0 30px #1ed76030}.discover-orbit .svg-ico{width:54px;height:54px;color:#d4ffe2;z-index:1}
+.discover-card{background:linear-gradient(140deg,#ffffff12,#ffffff06);border:1px solid #ffffff16;border-radius:13px;padding:17px;min-width:0;position:relative;overflow:hidden}
+.discover-card:after{content:"";position:absolute;width:130px;height:130px;border-radius:50%;right:-55px;top:-60px;background:#ffffff0b}
+.discover-card:hover{transform:translateY(-4px);border-color:#ffffff32;background:#ffffff14}
+.discover-card .feature-icon{width:48px;height:48px;margin-bottom:15px}.discover-card h3{margin:0 0 7px;font-size:17px}
+.discover-card p{color:var(--muted);line-height:1.45;min-height:40px;margin:0 0 15px}.discover-card-actions{display:flex;gap:7px;flex-wrap:wrap}
+.folder-section{margin:24px 0}.folder-heading{display:flex;align-items:center;gap:10px;margin-bottom:12px}.folder-heading .svg-ico{color:var(--green)}
+.folder-playlist-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.folder-empty{border:1px dashed #ffffff30;border-radius:10px;padding:22px;color:var(--muted);text-align:center}
+.lyrics-stage{min-height:calc(100vh - 260px);border-radius:16px;padding:28px;position:relative;overflow:hidden;background:linear-gradient(140deg,#202c25,#101513 60%,#111)}
+.lyrics-stage:before{content:"";position:absolute;inset:-40px;background:var(--lyrics-art,radial-gradient(circle at 50% 10%,#346346,transparent 55%));filter:blur(55px);opacity:.38;z-index:0;pointer-events:none}
+.lyrics-content{position:relative;z-index:1;max-width:980px;margin:auto}.lyrics-head{display:flex;align-items:center;gap:18px;margin-bottom:30px}
+.lyrics-cover{width:88px;height:88px;flex:0 0 88px;border-radius:9px;overflow:hidden;background:#262626;box-shadow:0 12px 32px #0008;display:grid;place-items:center;color:var(--green)}
+.lyrics-cover img{width:100%;height:100%;object-fit:cover}.lyrics-meta small{display:block;color:#ffffffa8;margin-bottom:6px;letter-spacing:1.5px;font-weight:700}
+.lyrics-meta h1{font-size:clamp(24px,4vw,36px);margin:0 0 6px}
+.lyrics-list{height:min(58vh,570px);overflow:auto;scrollbar-width:thin;scroll-behavior:smooth;padding:25px 8px;mask-image:linear-gradient(transparent 0%,#000 10%,#000 90%,transparent 100%)}
+.lyric-line{font-size:clamp(23px,3.8vw,42px);font-weight:800;line-height:1.28;letter-spacing:-1px;color:#ffffff55;padding:10px 0;cursor:pointer;transform-origin:left center;transition:color .25s ease,transform .25s ease,text-shadow .25s ease;max-width:900px}
+.lyric-line:hover{color:#ffffffb8}.lyric-line.active{color:#fff;transform:scale(1.035);text-shadow:0 4px 28px #ffffff35}.lyric-line.past{color:#ffffffa0}
+.lyrics-empty{padding:65px 15px;text-align:center;color:#ffffff9a;line-height:1.6}.lyrics-empty strong{display:block;font-size:24px;color:white;margin-bottom:10px}
+.lyrics-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:18px}.lyrics-toolbar .sub{font-size:12px}
+.player .now img{transition:transform .3s ease,box-shadow .3s ease}
+.player:has(.player-eq.playing) .now img{box-shadow:0 0 0 2px #1ed76055,0 0 24px #1ed76025}
+@media(max-width:850px){.discover-hero{padding:23px;min-height:190px}.discover-orbit{width:110px;height:110px;flex-basis:110px}.discover-orbit:before{inset:12px}.discover-orbit:after{inset:29px}.discover-orbit .svg-ico{width:37px;height:37px}.lyrics-stage{padding:20px 14px;min-height:auto}.lyrics-list{height:55vh}.lyric-line{font-size:clamp(22px,6vw,34px)}}
+@media(max-width:500px){.discover-hero{padding:18px}.discover-orbit{width:78px;height:78px;flex-basis:78px}.discover-orbit:before{inset:9px}.discover-orbit:after{inset:22px}.discover-orbit .svg-ico{width:28px;height:28px}.folder-playlist-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
 </style>
 </head>
 <body>
@@ -701,6 +745,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
      <button class="nav" onclick="go('wrapped')"><span class="ico">▥</span>Твоя статистика</button>
      <button class="nav" onclick="go('dj')"><span class="ico">♫</span>AI DJ</button>
      <button class="nav" onclick="go('radio')"><span class="ico">◉</span>Spotidy Radio</button>
+     <button class="nav" onclick="go('discover')"><span class="ico">✺</span>Тебе</button>
+     <button class="nav" onclick="go('playlists')"><span class="ico">▱</span>Папки и плейлисты</button>
      <button class="nav" onclick="go('friends')"><span class="ico">♧</span>Друзья</button>
      <button class="nav" onclick="go('messages')"><span class="ico">✉</span>Сообщения</button>
      <button class="nav" onclick="go('party')"><span class="ico">◉</span>Listening Party</button>
@@ -810,11 +856,25 @@ const ICON_PATHS={
  trash:'<path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6M10 11v5m4-5v5"/>',
  close:'<path d="m6 6 12 12M18 6 6 18"/>',
  mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/>',
- refresh:'<path d="M20 7v5h-5"/><path d="M20 12a8 8 0 1 1-2.35-5.65L20 9"/>'
+ refresh:'<path d="M20 7v5h-5"/><path d="M20 12a8 8 0 1 1-2.35-5.65L20 9"/>',
+ discover:'<path d="m12 3 2.4 5.2L20 10l-5.6 1.8L12 17l-2.4-5.2L4 10l5.6-1.8z"/><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>',
+ folder:'<path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 9h18"/>',
+ playlist:'<path d="M4 6h12M4 11h12M4 16h8"/><path d="M19 14v6l3-1.5V13z"/>',
+ waveform:'<path d="M2 10v4m4-8v12m4-16v20m4-13v6m4-10v14m4-9v4"/>',
+ headphones:'<path d="M3 13v-2a9 9 0 0 1 18 0v2"/><rect x="3" y="12" width="4" height="8" rx="2"/><rect x="17" y="12" width="4" height="8" rx="2"/>',
+ calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h2m4 0h2m-8 3h2"/>',
+ radio:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M5 5l14 14"/>',
+ video:'<rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3z"/>',
+ podcast:'<circle cx="12" cy="11" r="2"/><path d="M8 18a6 6 0 0 1 0-14m8 14a6 6 0 0 0 0-14M5 21a10 10 0 0 1 0-20m14 20a10 10 0 0 0 0-20"/>',
+ devices:'<rect x="3" y="4" width="13" height="11" rx="2"/><path d="M7 20h5m-2-5v5"/><rect x="18" y="9" width="3" height="10" rx="1"/>',
+ sliders:'<path d="M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3M2 14h4m4-6h4m4 8h4"/>',
+ wand:'<path d="m15 4 5 5M3 21l12-12M6 4v4M4 6h4M18 15v4m-2-2h4"/>',
+ flame:'<path d="M12 22c4 0 7-3 7-7 0-3-2-5-4-7 0 3-2 4-2 4 0-5-3-8-5-10 0 5-3 7-3 12 0 5 3 8 7 8Z"/><path d="M12 22c-2 0-3-2-3-4s1-3 3-5c0 2 3 3 3 5s-1 4-3 4Z"/>'
+
 };
 function svgIcon(name,filled=false){let path=ICON_PATHS[name]||ICON_PATHS.library;return '<svg class="svg-ico" viewBox="0 0 24 24" aria-hidden="true"'+(filled?' style="fill:currentColor;stroke:currentColor"':'')+'>'+path+'</svg>'}
 function applyIcons(){
- const map={'⌂':'home','⌕':'search','♫':'catalog','♬':'artist','▤':'library','♥':'heart','♡':'heart','◷':'history','↑':'upload','↓':'download','◉':'user','✦':'premium','⚙':'settings','⇥':'logout','▥':'chart','＋':'plus','+':'plus','✎':'edit','×':'close','▣':'connect','♧':'friends','✉':'message','◉':'user','🎤':'mic','↻':'repeat','☷':'queue','🔊':'volume'};
+ const map={'⌂':'home','⌕':'search','♫':'catalog','♬':'artist','▤':'library','♥':'heart','♡':'heart','◷':'history','↑':'upload','↓':'download','◉':'user','✦':'premium','⚙':'settings','⇥':'logout','▥':'chart','＋':'plus','+':'plus','✎':'edit','×':'close','▣':'connect','♧':'friends','✉':'message','◉':'user','🎤':'mic','↻':'repeat','☷':'queue','🔊':'volume','✺':'discover','▱':'folder','〰':'waveform','🎧':'headphones','▦':'calendar','▰':'playlist'};
  document.querySelectorAll('.ico').forEach(el=>{let k=map[el.textContent.trim()];if(k)el.innerHTML=svgIcon(k)});
  const titleMap={'В избранное':'heart','Убрать из избранного':'heart','Добавить в плейлист':'plus','Изменить':'edit','Удалить':'trash','Очередь':'queue','Звук':'volume','Таймер сна':'sleep','Текст песни':'lyrics'};
  document.querySelectorAll('.icon').forEach(el=>{if(el.querySelector('svg'))return;let k=titleMap[el.title]||map[el.textContent.trim()];if(k)el.innerHTML=svgIcon(k,el.classList.contains('liked'))});
@@ -1060,7 +1120,7 @@ async function syncCloudTracks(){
 async function cloudPlaylistPayload(playlist){
  const localTracks=await all("tracks");
  const byId=new Map(localTracks.filter(t=>t.cloudId).map(t=>[t.id,t.cloudId]));
- return {name:playlist.name,description:playlist.description||"",public:true,track_ids:(playlist.trackIds||[]).map(id=>byId.get(id)).filter(Boolean)};
+ return {name:playlist.name,description:playlist.description||"",public:true,folder:playlist.folder||"",track_ids:(playlist.trackIds||[]).map(id=>byId.get(id)).filter(Boolean)};
 }
 async function syncOnePlaylist(playlist){
  if(!user?.cloudId)return playlist;
@@ -1073,10 +1133,13 @@ async function syncCloudPlaylists(){
  if(!user?.cloudId)return;
  const remote=await apiRequest("/api/playlists"),local=await all("playlists"),localTracks=await all("tracks");
  const trackMap=new Map(localTracks.filter(t=>t.cloudId).map(t=>[t.cloudId,t.id]));
- for(const item of remote.filter(x=>x.owner_id===user.cloudId)){
+ for(const item of remote.filter(x=>x.owner_id===user.cloudId||(x.collaborators||[]).includes(user.cloudId))){
   const trackIds=(item.track_ids||[]).map(id=>trackMap.get(id)).filter(id=>id!==undefined);
-  const old=local.find(p=>p.cloudId===item.id);
-  const playlist={...(old||{}),cloudId:item.id,owner:user.id,name:item.name,description:item.description||"",trackIds,created:(item.created||0)*1000};
+  const old=local.find(p=>p.cloudId===item.id),isCollaborator=item.owner_id!==user.cloudId;
+  const playlist={...(old||{}),cloudId:item.id,owner:isCollaborator?("shared:"+item.owner_id):user.id,
+   ownerName:item.owner_name||"",isCollaborator,collaborators:item.collaborators||[],
+   collaboratorUsers:item.collaborator_users||[],name:item.name,description:item.description||"",
+   folder:item.folder||"",trackIds,created:(item.created||0)*1000};
   if(old){playlist.id=old.id;await put("playlists",playlist)}else playlist.id=await add("playlists",playlist);
  }
  for(const playlist of local.filter(p=>p.owner===user.id&&!p.cloudId)){
@@ -1345,8 +1408,7 @@ async function render(p,arg){
    <div class="tracks">${allCommunity.map((t,i)=>trackHTML(t,i,t.owner===user.id)).join("")||empty("Пока нет треков","Загрузи музыку — она появится здесь у всех пользователей.")}</div>
    <div class="section-head"><h2>Загружено тобой</h2></div><div class="tracks">${ownTracks.map((t,i)=>trackHTML(t,i,true)).join("")||empty("Ты ещё не загружал музыку","Добавленные тобой треки будут собраны здесь.")}</div>`;
  }else if(p==="playlists"){
-  let ps=(await all("playlists")).filter(x=>x.owner===user.id);
-  c.innerHTML=`<h1>Мои плейлисты</h1><button class="btn" onclick="createPlaylist()">＋ Создать плейлист</button><div class="cards" style="margin-top:20px">${ps.map(x=>`<div class="card" onclick="go('playlist',${x.id})"><div class="cover">♫</div><b>${esc(x.name)}</b><small>${(x.trackIds||[]).length} треков</small></div>`).join("")||empty("Плейлистов пока нет","Создай свой первый плейлист.")}</div>`;
+  await renderPlaylistFoldersPage();
  }else if(p==="favorites"){
   let fav=ts.filter(t=>(user.favorites||[]).includes(t.id));
   c.innerHTML=`<h1>♥ Любимые треки</h1><p class="sub">Твоя коллекция любимой музыки.</p><button class="btn" onclick="playFavorites()">▶ Слушать всё</button><div class="tracks" style="margin-top:15px">${fav.map((t,i)=>trackHTML(t,i)).join("")||empty("Нет любимых треков","Нажми ♥ рядом с песней.")}</div>`;
@@ -1360,7 +1422,7 @@ async function render(p,arg){
     <div class="row"><div class="field"><label>Альбом</label><input id="albumName" placeholder="Название альбома"></div><div class="field"><label>Жанр</label><input id="genre" placeholder="Pop, Rock, Electronic..."></div></div>
     <div class="field"><label>Обложка трека</label><input id="coverFile" type="file" accept="image/*"></div>
     <div class="cover" id="coverPreview" style="width:140px">♫</div>
-    <div class="field"><label>Текст песни (необязательно)</label><textarea id="lyrics" placeholder="Добавь текст своей песни..."></textarea></div>
+    <div class="field"><label>Текст песни (необязательно)</label><textarea id="lyrics" placeholder="Добавь текст песни. Например: [00:12.50] Первая строка"></textarea><small class="sub">Для синхронизации добавляй временные метки формата [мм:сс.сс] перед каждой строкой.</small></div>
     <button type="button" class="btn" id="uploadButton">Добавить трек</button>
    </div>`;
   $("coverFile").onchange=()=>{let f=$("coverFile").files[0];if(f)$("coverPreview").innerHTML=`<img src="${fileURL(f)}">`};
@@ -1378,9 +1440,7 @@ async function render(p,arg){
    <div class="plan gold"><span class="badge">✦ PREMIUM</span><h3>Spotidy Premium</h3><h2>Демо бесплатно</h2><ul><li>Значок Premium</li><li>Оформление профиля</li><li>Особый статус</li><li>Эксклюзивные цвета</li><li>Дополнительные настройки</li></ul>${user.premium?"<button class='btn2' disabled>Подключён</button>":"<button class='btn' onclick='activatePremium()'>Получить Premium</button>"}</div></div>
    <p class="sub">В локальной версии подписка демонстрационная: настоящая оплата не подключена.</p>`;
  }else if(p==="playlist"){
-  let pl=await get("playlists",arg);if(!pl||pl.owner!==user.id)return c.innerHTML=empty("Плейлист не найден","");
-  let list=ts.filter(t=>(pl.trackIds||[]).includes(t.id));
-  c.innerHTML=`<h1>♫ ${esc(pl.name)}</h1><p class="sub">${list.length} треков</p><div class="row"><button class="btn" onclick="playPlaylist(${pl.id})">▶ Слушать</button><button class="btn2" onclick="renamePlaylist(${pl.id})">Переименовать</button><button class="danger" onclick="deletePlaylist(${pl.id})">Удалить</button></div><div class="tracks" style="margin-top:20px">${list.map((t,i)=>trackHTML(t,i,true)).join("")||empty("Плейлист пуст","Добавляй песни кнопкой +.")}</div>`;
+  await renderCollaborativePlaylistPage(arg);
  }else if(p==="history"){
   let list=history.map(id=>ts.find(t=>t.id===id)).filter(Boolean);
   c.innerHTML=`<h1>История прослушивания</h1><p class="sub">История аккаунта синхронизируется между устройствами.</p><button class="btn2" onclick="clearHistory()">Очистить историю</button><div class="tracks" style="margin-top:15px">${list.map((t,i)=>trackHTML(t,i)).join("")||empty("История пуста","Включи первый трек.")}</div>`;
@@ -1439,6 +1499,8 @@ async function render(p,arg){
    <div class="panel"><h2>Офлайн-режим</h2><p class="sub">Сохраняй аудиофайлы в разделе «Офлайн» и включай режим без сети.</p><button class="btn2" onclick="toggleOfflineMode()">${offlineMode?"Выключить офлайн-режим":"Включить офлайн-режим"}</button><button class="btn2" onclick="go('offline')">Управление загрузками</button></div>
    <div class="panel"><h2>Данные</h2><p class="sub">Музыка, обложки, аккаунты и плейлисты хранятся в этом браузере. Экспорт сохранит резервную копию библиотеки.</p><button class="btn" onclick="exportData()">Экспорт библиотеки</button><label class="file">Импорт библиотеки<input type="file" accept="application/json" onchange="importData(this.files[0])"></label></div>
    <div class="panel"><h2>О приложении</h2><p class="sub">Spotidy Local v4 · Локальный музыкальный сервис.</p></div>`;
+ }else if(p==="discover"){
+  await renderDiscoverPage();
  }else if(p==="dj"){
   let seed=current||mine[0],genre=seed?.genre||"";
   let picks=ts.filter(t=>!seed||t.id!==seed.id).filter(t=>!genre||t.genre===genre).slice(0,12);
@@ -1492,8 +1554,7 @@ async function render(p,arg){
  }else if(p==="connect"){
   c.innerHTML=`<h1>Spotidy Connect</h1><p class="sub">Выбор устройства воспроизведения в этой версии — демонстрационный интерфейс. Звук по-прежнему играет в текущем браузере.</p><div class="panel"><h2>Текущее устройство</h2><div class="friend-row"><div class="feature-icon">▣</div><div style="flex:1"><b>Этот браузер</b><small class="sub" style="display:block">Активное устройство</small></div><badge class="badge">Подключено</badge></div><div class="friend-row"><div class="feature-icon">▣</div><div style="flex:1"><b>Другие устройства</b><small class="sub" style="display:block">Появятся после подключения серверной синхронизации</small></div><span class="pill-tag">Недоступно</span></div></div><button class="btn2" onclick="toast('Сейчас используется этот браузер')">Обновить устройства</button>`;
   }else if(p==="lyrics"){
-  let t=current;if(!t)return c.innerHTML=empty("Нет активного трека","Сначала включи музыку.");
-  c.innerHTML=`<h1>Текст песни</h1><h2>${esc(t.title)}</h2><p class="sub">${esc(t.artist)}</p><button class="btn" onclick="openKaraoke()">🎤 Открыть караоке</button><div class="panel" style="white-space:pre-wrap;line-height:1.8">${esc(t.lyrics||"Для этого трека текст не добавлен.")}</div>`;
+   renderLyricsPage();
  }
 }
 async function uploadTrack(){
@@ -1560,7 +1621,7 @@ async function saveArtist(){
 async function activatePremium(){user.demoPremium=true;user.premium=true;await put("users",user);await go("premium");toast("Premium включён в демо-режиме — оплата не подключена.")}
 async function createPlaylist(){
  const n=prompt("Название плейлиста:");if(!n?.trim())return;
- const playlist={name:n.trim(),description:"",owner:user.id,trackIds:[],created:Date.now()};
+ const playlist={name:n.trim(),description:"",folder:"",owner:user.id,trackIds:[],created:Date.now()};
  try{
   playlist.id=await add("playlists",playlist);
   await renderLibrary();
@@ -1585,7 +1646,7 @@ async function deletePlaylist(id){
 }
 
 async function playlistMenu(id){
- let ps=(await all("playlists")).filter(p=>p.owner===user.id);
+ let ps=(await all("playlists")).filter(p=>p.owner===user.id||p.isCollaborator);
  if(!ps.length)return toast("Сначала создай плейлист");
  showModal(`<h2>Добавить в плейлист</h2>${ps.map(p=>`<button class="nav" onclick="addToPlaylist(${p.id},${id})">♫ ${esc(p.name)}</button>`).join("")}`);
 }
@@ -1663,7 +1724,7 @@ async function loadTrack(id,autoplay=true){
  const t=await get("tracks",id);
  if(requestId!==trackLoadSequence)return;
  if(!t)return toast("Трек не найден");
- current=t;audio.pause();audio.muted=muted;
+ current=t;audio.pause();audio.muted=muted;window.spotidyLyricRows=parseSyncedLyrics(t.lyrics||"");window.spotidyLyricsSynced=window.spotidyLyricRows.length>0&&window.spotidyLyricRows.every(x=>x.time!==null);
  $("pTitle").textContent=t.title;$("pArtist").textContent=t.artist||"Spotidy";
  $("pCover").src=t.cover?fileURL(t.cover):"";
  $("pLike").style.display="";
@@ -2006,7 +2067,7 @@ async function toggleOfflineMode(){
 
 function buyTheme(id){let owned=getSocial("owned",["green"]);if(!owned.includes(id)){if(id!=="green"&&!user.premium)return toast("Для этой темы нужен Premium");owned.push(id);setSocial("owned",owned)}let colors={green:"#1ed760",purple:"#9b7bff",blue:"#4da3ff",red:"#ff647c"};document.documentElement.style.setProperty("--green",colors[id]||colors.green);setSocial("theme",id);toast("Тема применена")}
 function setFrame(frame){setSocial("frame",frame);let a=$("topAvatar");if(a)a.style.boxShadow=frame==="none"?"none":"0 0 0 3px "+({green:"#1ed760",gold:"#f3cc68",purple:"#9b7bff"}[frame]||"#1ed760");toast("Оформление профиля обновлено")}
-function karaokeLines(text){return (text||"").split("\n").map(x=>x.trim()).filter(Boolean)}
+function karaokeLines(text){return parseSyncedLyrics(text).map(x=>x.text).filter(Boolean)}
 function openKaraoke(){
  if(!current)return toast("Сначала включи трек");
  let lines=karaokeLines(current.lyrics);
@@ -2017,6 +2078,195 @@ function openKaraoke(){
 function highlightKaraoke(){document.querySelectorAll(".karaoke-line").forEach((el,i)=>{el.classList.toggle("active",i===window.karaokeIndex);if(i===window.karaokeIndex)el.scrollIntoView({block:"nearest",behavior:"smooth"})})}
 function karaokeStep(n){let lines=document.querySelectorAll(".karaoke-line");window.karaokeIndex=Math.max(0,Math.min(lines.length-1,(window.karaokeIndex||0)+n));highlightKaraoke()}
 function karaokeToggle(){if(window.karaokeTimer){clearInterval(window.karaokeTimer);window.karaokeTimer=null;return}window.karaokeTimer=setInterval(()=>{let lines=document.querySelectorAll(".karaoke-line");if(!lines.length){clearInterval(window.karaokeTimer);return}if(window.karaokeIndex>=lines.length-1){clearInterval(window.karaokeTimer);window.karaokeTimer=null;return}karaokeStep(1)},Math.max(1800,(current?.duration||120)*1000/Math.max(1,document.querySelectorAll(".karaoke-line").length)))}
+
+
+// Spotidy discovery engine, synced lyrics and shared playlist helpers.
+function getWeekStamp(){
+ const now=new Date(),start=new Date(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate()));
+ const day=(start.getUTCDay()+6)%7;start.setUTCDate(start.getUTCDate()-day);
+ return start.getUTCFullYear()+"-"+String(start.getUTCMonth()+1).padStart(2,"0")+"-"+String(start.getUTCDate()).padStart(2,"0");
+}
+function stableScore(value,seed){
+ let h=2166136261,s=String(value)+"|"+String(seed);
+ for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}
+ return h>>>0;
+}
+function currentDaylistName(){
+ const h=new Date().getHours();
+ if(h<6)return "Ночной режим";if(h<11)return "Утренний разгон";if(h<16)return "Дневной вайб";if(h<20)return "Вечерний поток";return "Поздний вечер";
+}
+function discoverTracks(mode,allTracks){
+ const list=allTracks.slice(),played=new Set(history||[]),fav=new Set(user.favorites||[]);
+ const recent=(history||[]).map(id=>list.find(t=>t.id===id)).filter(Boolean),preferred={};
+ recent.concat(list.filter(t=>fav.has(t.id))).forEach(t=>{const g=(t.genre||"").toLowerCase();if(g)preferred[g]=(preferred[g]||0)+1});
+ const topGenre=Object.keys(preferred).sort((a,b)=>preferred[b]-preferred[a])[0]||"",now=Date.now(),week=getWeekStamp();
+ if(mode==="weekly"){
+  let fresh=list.filter(t=>!played.has(t.id)&&!fav.has(t.id));if(fresh.length<5)fresh=list.filter(t=>!played.has(t.id));if(!fresh.length)fresh=list;
+  return fresh.sort((a,b)=>stableScore(a.id,week)-stableScore(b.id,week)).slice(0,30);
+ }
+ if(mode==="release"){
+  const artists=new Set(recent.concat(list.filter(t=>fav.has(t.id))).map(t=>(t.artist||"").toLowerCase()));
+  let fresh=list.filter(t=>artists.has((t.artist||"").toLowerCase())&&(now-(Number(t.created)||0)<45*86400000));
+  if(fresh.length<5)fresh=list.filter(t=>now-(Number(t.created)||0)<45*86400000);
+  if(!fresh.length)fresh=list.slice().sort((a,b)=>(b.created||0)-(a.created||0));return fresh.slice(0,30);
+ }
+ if(mode==="daylist"){
+  const hour=new Date().getHours(),wanted=hour<11?["chill","acoustic","ambient","lofi","jazz"]:hour<17?["pop","dance","hip","electro"]:hour<21?["rock","indie","pop","electro"]:["ambient","lofi","jazz","classical","chill"];
+  let chosen=list.filter(t=>wanted.some(g=>(t.genre||"").toLowerCase().includes(g))||(topGenre&&(t.genre||"").toLowerCase()===topGenre));
+  if(chosen.length<4)chosen=list;return chosen.sort((a,b)=>stableScore(a.id,currentDaylistName()+new Date().toDateString())-stableScore(b.id,currentDaylistName()+new Date().toDateString())).slice(0,30);
+ }
+ return list.slice().sort((a,b)=>stableScore(a.id,mode+week)-stableScore(b.id,mode+week)).slice(0,30);
+}
+async function renderDiscoverPage(){
+ const allTracks=await tracks(),weekly=discoverTracks("weekly",allTracks),release=discoverTracks("release",allTracks),day=discoverTracks("daylist",allTracks);
+ const dayName=currentDaylistName(),genreStats={};
+ (history||[]).map(id=>allTracks.find(t=>t.id===id)).filter(Boolean).forEach(t=>{const g=t.genre||"Разное";genreStats[g]=(genreStats[g]||0)+1});
+ const favoriteGenre=Object.keys(genreStats).sort((a,b)=>genreStats[b]-genreStats[a])[0]||"по твоей библиотеке";
+ const row=function(title,desc,mode,items){
+  return '<div class="section-head"><div><h2>'+title+'</h2><p class="sub">'+desc+'</p></div><button onclick="playDiscover(\''+mode+'\')">▶ Слушать всё</button></div>'+
+   '<div class="cards">'+items.slice(0,6).map(function(t){return '<div class="card track-card" onclick="playTrack('+t.id+')"><div class="cover">'+imageHTML(t.cover)+'</div><b>'+esc(t.title)+'</b><small>'+esc(t.artist)+'</small></div>'}).join("")+
+   (items.length?'':'<div class="folder-empty">Пока мало треков в каталоге. Загрузи музыку, чтобы подборки стали интереснее.</div>')+'</div>';
+ };
+ $("content").innerHTML=
+  '<div class="discover-hero"><div><p class="eyebrow">SPOTIDY • FOR YOU</p><h1>Музыка под твой момент.</h1><p class="sub">Подборки строятся по истории, жанрам и трекам, которые пользователи загрузили в Spotidy.</p><button class="btn" onclick="playDiscover(\'weekly\')">▶ Включить подборку</button></div><div class="discover-orbit">'+svgIcon("discover")+'</div></div>'+
+  '<div class="feature-grid">'+
+   '<div class="discover-card"><div class="feature-icon">'+svgIcon("calendar")+'</div><h3>Discover Weekly</h3><p>Новые для тебя треки из общего каталога. Подборка обновляется каждую неделю.</p><div class="discover-card-actions"><button class="btn" onclick="playDiscover(\'weekly\')">Слушать</button><button class="btn2" onclick="saveDiscoverPlaylist(\'weekly\')">Сохранить</button></div></div>'+
+   '<div class="discover-card"><div class="feature-icon">'+svgIcon("radio")+'</div><h3>Release Radar</h3><p>Свежие загрузки исполнителей, которых ты чаще слушаешь.</p><div class="discover-card-actions"><button class="btn" onclick="playDiscover(\'release\')">Слушать</button><button class="btn2" onclick="saveDiscoverPlaylist(\'release\')">Сохранить</button></div></div>'+
+   '<div class="discover-card"><div class="feature-icon">'+svgIcon("waveform")+'</div><h3>'+esc(dayName)+'</h3><p>Подборка под текущее время и твои привычные жанры: '+esc(favoriteGenre)+'.</p><div class="discover-card-actions"><button class="btn" onclick="playDiscover(\'daylist\')">Слушать</button><button class="btn2" onclick="saveDiscoverPlaylist(\'daylist\')">Сохранить</button></div></div>'+
+  '</div>'+
+  row("Discover Weekly","Персональная подборка на эту неделю","weekly",weekly)+
+  row("Release Radar","Новые треки знакомых тебе исполнителей","release",release)+
+  row(dayName,"Под музыку этого времени суток","daylist",day)+
+  '<div class="panel"><div class="row" style="align-items:center"><div style="flex:1;min-width:220px"><p class="eyebrow">PLAYLIST BUILDER</p><h2>Собери плейлист по настроению</h2><p class="sub">Напиши, что хочется слушать, например: «спокойный вечер», «энергичный рок» или «музыка для дороги».</p></div><div class="feature-icon">'+svgIcon("wand")+'</div></div><div class="row"><div class="field"><label>Какой вайб нужен?</label><input id="discoverPrompt" placeholder="Например: спокойная музыка для позднего вечера"></div><button class="btn" style="align-self:end;margin-bottom:13px" onclick="createMoodPlaylist()">Собрать</button></div><p class="sub">Подборка создаётся локально по названиям, исполнителям и жанрам в каталоге. Это не внешняя AI-модель.</p></div>';
+}
+async function playDiscover(mode){
+ const list=discoverTracks(mode,await tracks());if(!list.length)return toast("В каталоге пока нет подходящей музыки");
+ await playIds(list.map(t=>t.id));toast(mode==="weekly"?"Discover Weekly запущен":mode==="release"?"Release Radar запущен":"Daylist запущен");
+}
+async function saveDiscoverPlaylist(mode){
+ const items=discoverTracks(mode,await tracks());if(!items.length)return toast("Пока нечего сохранять");
+ const names={weekly:"Discover Weekly",release:"Release Radar",daylist:currentDaylistName()};
+ const playlist={name:names[mode],description:"Подборка Spotidy",folder:"Миксы",owner:user.id,trackIds:items.map(t=>t.id),created:Date.now()};
+ try{playlist.id=await add("playlists",playlist);await syncOnePlaylist(playlist).catch(e=>console.warn("Cloud playlist sync:",e));await put("playlists",playlist);toast("Подборка сохранена в плейлисты");await go("playlists")}
+ catch(e){toast("Не удалось сохранить: "+e.message)}
+}
+async function createMoodPlaylist(){
+ const input=$("discoverPrompt"),promptText=(input?.value||"").trim();if(!promptText)return toast("Опиши настроение или жанр");
+ const terms=promptText.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(x=>x.length>2);
+ const moods={
+  calm:["chill","ambient","lofi","acoustic","jazz","classical","спокой","чилл","лоуфай","акуст"],
+  energy:["rock","metal","dance","electro","punk","энерг","рок","метал","танц"],
+  sad:["sad","slow","indie","piano","груст","печаль","медлен"],
+  focus:["ambient","lofi","instrumental","classical","focus","учеб","работ","концентр"],
+  road:["pop","rock","hip-hop","dance","поп","рок","рэп","дорог"]
+ };
+ let selected=[];Object.keys(moods).forEach(key=>{if(moods[key].some(w=>promptText.toLowerCase().includes(w)))selected=selected.concat(moods[key])});
+ const allTracks=await tracks();let matched=allTracks.filter(t=>{
+  const hay=(t.title+" "+t.artist+" "+(t.album||"")+" "+(t.genre||"")).toLowerCase();
+  return terms.some(w=>hay.includes(w))||selected.some(w=>hay.includes(w));
+ });
+ if(matched.length<3)matched=allTracks.filter(t=>selected.some(w=>(t.genre||"").toLowerCase().includes(w))||terms.some(w=>(t.genre||"").toLowerCase().includes(w)));
+ if(!matched.length)matched=discoverTracks("daylist",allTracks);
+ if(!matched.length)return toast("В каталоге пока нет подходящих треков");
+ const playlist={name:promptText.slice(0,80),description:"Подбор по настроению: "+promptText,folder:"Миксы",owner:user.id,trackIds:matched.slice(0,40).map(t=>t.id),created:Date.now()};
+ try{playlist.id=await add("playlists",playlist);await syncOnePlaylist(playlist).catch(e=>console.warn("Cloud playlist sync:",e));await put("playlists",playlist);toast("Плейлист создан");await go("playlist",playlist.id)}
+ catch(e){toast("Не удалось создать плейлист: "+e.message)}
+}
+function getPlaylistFolders(){try{return JSON.parse(localStorage.getItem("spotidyPlaylistFolders")||"[]").filter(x=>typeof x==="string")}catch(e){return []}}
+function savePlaylistFolders(items){
+ const clean=Array.from(new Set(items.map(x=>String(x).trim()).filter(Boolean))).slice(0,80);
+ localStorage.setItem("spotidyPlaylistFolders",JSON.stringify(clean));return clean;
+}
+function createPlaylistFolder(){
+ const name=prompt("Название новой папки:");if(!name||!name.trim())return;
+ savePlaylistFolders(getPlaylistFolders().concat(name.trim()));toast("Папка создана. Перемести в неё плейлисты через кнопку «Папка».");go("playlists");
+}
+async function setPlaylistFolder(id){
+ const playlist=await get("playlists",id);if(!playlist)return;
+ const known=getPlaylistFolders(),choice=prompt("Название папки. Оставь поле пустым, чтобы убрать из папки. Доступные: "+(known.join(", ")||"пока нет"),playlist.folder||"");
+ if(choice===null)return;
+ playlist.folder=choice.trim();if(playlist.folder)savePlaylistFolders(known.concat(playlist.folder));
+ try{await syncOnePlaylist(playlist);await put("playlists",playlist);await go("playlist",id);toast(playlist.folder?"Перемещено в папку":"Убрано из папки")}
+ catch(e){toast("Не удалось изменить папку: "+e.message)}
+}
+async function renderPlaylistFoldersPage(){
+ const ps=(await all("playlists")).filter(x=>x.owner===user.id||x.isCollaborator);
+ const folderNames=Array.from(new Set(getPlaylistFolders().concat(ps.map(x=>x.folder||"")).filter(Boolean)));
+ const card=function(x){return '<div class="card" onclick="go(&quot;playlist&quot;,'+x.id+')"><div class="cover">'+svgIcon("playlist")+'</div><b>'+esc(x.name)+'</b><small>'+(x.trackIds||[]).length+' треков'+(x.isCollaborator?' · Совместный':'')+'</small></div>'};
+ let markup=folderNames.map(function(name){
+  const items=ps.filter(x=>(x.folder||"")===name);
+  return '<section class="folder-section"><div class="folder-heading">'+svgIcon("folder")+'<h2>'+esc(name)+'</h2><span class="pill-tag">'+items.length+'</span></div><div class="folder-playlist-grid">'+items.map(card).join("")+'</div></section>';
+ }).join("");
+ const unfiled=ps.filter(x=>!x.folder);
+ $("content").innerHTML='<div class="section-head" style="margin-top:0"><div><h1>Плейлисты</h1><p class="sub">Собирай музыку в коллекции и папки.</p></div><div class="row"><button class="btn2" onclick="createPlaylistFolder()">▱ Новая папка</button><button class="btn" onclick="createPlaylist()">＋ Создать плейлист</button></div></div>'+
+  markup+(unfiled.length?'<section class="folder-section"><div class="folder-heading">'+svgIcon("playlist")+'<h2>Без папки</h2></div><div class="folder-playlist-grid">'+unfiled.map(card).join("")+'</div></section>':'')+
+  (ps.length?'':'<div class="folder-empty">Плейлистов пока нет. Создай первый плейлист или загрузи свои треки.</div>');
+}
+async function renderCollaborativePlaylistPage(id){
+ const pl=await get("playlists",id);
+ if(!pl||(pl.owner!==user.id&&!pl.isCollaborator))return $("content").innerHTML=empty("Плейлист не найден","");
+ const allTracks=await tracks(),list=allTracks.filter(t=>(pl.trackIds||[]).includes(t.id)),collaborators=pl.collaboratorUsers||[];
+ const names=collaborators.map(function(x){
+  const remove=pl.owner===user.id?'<button class="icon" title="Удалить участника" data-username="'+esc(x.username)+'" onclick="removePlaylistCollaborator('+pl.id+',this.dataset.username)">'+svgIcon("close")+'</button>':'';
+  return '<span class="pill-tag">'+esc(x.username)+'</span>'+remove;
+ }).join("");
+ $("content").innerHTML='<div class="section-head" style="margin-top:0"><div><p class="eyebrow">'+(pl.isCollaborator?'СОВМЕСТНЫЙ ПЛЕЙЛИСТ':'ТВОЯ КОЛЛЕКЦИЯ')+'</p><h1>♫ '+esc(pl.name)+'</h1><p class="sub">'+list.length+' треков · '+(pl.ownerName?'Создал '+esc(pl.ownerName):'Твой плейлист')+'</p></div><button class="btn2" onclick="setPlaylistFolder('+pl.id+')">'+svgIcon("folder")+' Папка</button></div>'+
+  '<div class="row"><button class="btn" onclick="playPlaylist('+pl.id+')">▶ Слушать</button><button class="btn2" onclick="renamePlaylist('+pl.id+')">Переименовать</button>'+
+  (pl.owner===user.id?'<button class="btn2" onclick="inviteToPlaylist('+pl.id+')">＋ Пригласить друга</button><button class="danger" onclick="deletePlaylist('+pl.id+')">Удалить</button>':'<span class="pill-tag">У тебя есть доступ к редактированию</span>')+'</div>'+
+  '<div class="panel"><div class="row" style="align-items:center"><b>Участники</b><span class="sub">'+collaborators.length+' участников</span></div><div style="margin-top:10px">'+(names||'<span class="sub">Пока только владелец</span>')+'</div></div>'+
+  '<div class="tracks" style="margin-top:20px">'+list.map((t,i)=>trackHTML(t,i,true)).join("")+(list.length?'':'<div class="folder-empty">Плейлист пуст. Добавляй музыку через кнопку + в каталоге.</div>')+'</div>';
+}
+async function inviteToPlaylist(id){
+ const pl=await get("playlists",id);if(!pl||pl.owner!==user.id||!pl.cloudId)return toast("Сначала синхронизируй плейлист с аккаунтом");
+ const username=prompt("Имя пользователя Spotidy, которого пригласить:");if(!username||!username.trim())return;
+ try{await apiRequest("/api/playlists/"+encodeURIComponent(pl.cloudId)+"/collaborators",{method:"POST",body:JSON.stringify({username:username.trim()})});await syncCloudPlaylists();await go("playlist",id);toast("Пользователь добавлен в совместный плейлист")}
+ catch(e){toast("Не удалось пригласить: "+e.message)}
+}
+async function removePlaylistCollaborator(id,username){
+ const pl=await get("playlists",id);if(!pl||pl.owner!==user.id||!pl.cloudId)return;
+ if(!confirm("Убрать "+username+" из плейлиста?"))return;
+ try{await apiRequest("/api/playlists/"+encodeURIComponent(pl.cloudId)+"/collaborators/"+encodeURIComponent(username),{method:"DELETE"});await syncCloudPlaylists();await go("playlist",id);toast("Доступ участника удалён")}
+ catch(e){toast("Не удалось удалить участника: "+e.message)}
+}
+function parseSyncedLyrics(raw){
+ const text=String(raw||"").replace(/\r/g,""),offsetMatch=text.match(/^\[offset:([+-]?\d+)\]/im);
+ const offset=offsetMatch?Number(offsetMatch[1])/1000:0,rows=[];
+ text.split("\n").forEach(function(line){
+  const clean=line.trim();if(!clean)return;
+  const re=/\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]/g;let match,found=[];
+  while((match=re.exec(clean))!==null){const frac=match[3]?Number("0."+match[3]):0;found.push(Math.max(0,Number(match[1])*60+Number(match[2])+frac+offset))}
+  const lyricText=clean.replace(/\[(\d{1,2}:\d{2}(?:\.\d{1,3})?|offset:[+-]?\d+)\]/gi,"").trim();
+  if(found.length&&lyricText)found.forEach(function(time){rows.push({time:time,text:lyricText})});
+  else if(lyricText&&!/^\[[a-z]+:/i.test(lyricText))rows.push({time:null,text:lyricText});
+ });
+ return rows.sort(function(a,b){if(a.time===null)return 1;if(b.time===null)return -1;return a.time-b.time});
+}
+function renderLyricsPage(){
+ const t=current;if(!t){$("content").innerHTML='<div class="folder-empty">Сначала включи трек, чтобы открыть текст песни.</div>';return}
+ const rows=parseSyncedLyrics(t.lyrics||""),synced=rows.length>0&&rows.every(function(x){return x.time!==null}),cover=t.cover?fileURL(t.cover):"";
+ $("content").innerHTML='<div class="lyrics-stage" style="'+(cover?'--lyrics-art:url(&quot;'+esc(cover)+'&quot;)':'')+'"><div class="lyrics-content">'+
+  '<div class="lyrics-head"><div class="lyrics-cover">'+(cover?'<img src="'+esc(cover)+'" alt="">':svgIcon("catalog"))+'</div><div class="lyrics-meta"><small>СЕЙЧАС ИГРАЕТ</small><h1>'+esc(t.title)+'</h1><p class="sub">'+esc(t.artist||"Spotidy")+(t.album?" · "+esc(t.album):"")+'</p></div></div>'+
+  (rows.length?'<div class="lyrics-list" id="syncedLyricsList">'+rows.map(function(line,i){return '<div class="lyric-line" data-lyric-index="'+i+'" data-lyric-time="'+(line.time===null?'':line.time)+'" onclick="seekLyricLine('+i+')">'+esc(line.text)+'</div>'}).join("")+'</div>':
+   '<div class="lyrics-empty"><strong>Текст песни ещё не добавлен</strong>Добавь текст при загрузке своего трека. Для синхронизации начни каждую строку с метки времени, например <b>[00:12.50]</b>.</div>')+
+  '<div class="lyrics-toolbar"><div class="sub">'+(synced?'Строки синхронизированы с воспроизведением':'Текст без временных меток · добавь LRC-таймкоды для синхронизации')+'</div><div class="row"><button class="btn2" onclick="go(&quot;upload&quot;)">Загрузить свой текст</button><button class="btn" onclick="openKaraoke()">Караоке</button></div></div>'+
+ '</div></div>';
+ window.spotidyLyricRows=rows;window.spotidyLyricsSynced=synced;syncLyricsHighlight();
+}
+function syncLyricsHighlight(){
+ if(page!=="lyrics"||!current||!window.spotidyLyricsSynced)return;
+ const rows=window.spotidyLyricRows||[],time=audio.currentTime||0;let active=-1;
+ for(let i=0;i<rows.length;i++){if(rows[i].time!==null&&rows[i].time<=time)active=i;else if(rows[i].time!==null&&rows[i].time>time)break}
+ document.querySelectorAll(".lyric-line").forEach(function(el,i){
+  el.classList.toggle("active",i===active);el.classList.toggle("past",active>=0&&i<active);
+  if(i===active&&!el.dataset.visible){el.dataset.visible="1";el.scrollIntoView({block:"center",behavior:"smooth"})}
+  if(i!==active)delete el.dataset.visible;
+ });
+}
+function seekLyricLine(index){
+ const rows=window.spotidyLyricRows||[],line=rows[index];
+ if(line&&line.time!==null){audio.currentTime=line.time;if(audio.paused)audio.play().catch(function(){});syncLyricsHighlight()}
+}
+audio.addEventListener("timeupdate",syncLyricsHighlight);
 
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("./sw.js").catch(()=>{});
 window.addEventListener("pagehide",()=>{clearDiscordPresence();clearDiscordActivity()});
