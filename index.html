@@ -74,6 +74,12 @@ h1{font-size:30px;margin:0 0 8px}h2{font-size:22px;margin:0}
 .track-info small{display:block;color:var(--muted);margin-top:5px}
 .track-time{color:var(--muted);font-size:12px}
 .track-actions{display:flex;gap:5px}
+.offline-action{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:6px 10px;border:1px solid #ffffff25;border-radius:20px;background:#ffffff08;color:#ededed;font-size:11px;font-weight:700;white-space:nowrap;cursor:pointer}
+.offline-action .svg-ico{width:15px;height:15px}
+.offline-action:hover{background:#ffffff18;color:#fff}
+.offline-action.is-saved{color:var(--green);border-color:#1ed76055;background:#1ed7600d}
+.offline-mark{display:inline-flex;align-items:center;gap:3px;margin-left:7px;padding:2px 6px;border-radius:10px;background:#1ed76018;color:var(--green);font-size:9px;font-weight:800;vertical-align:middle;letter-spacing:.3px}
+.offline-mark .svg-ico{width:11px;height:11px}
 .icon{background:none;border:0;color:#b5b5b5;font-size:19px;padding:5px}
 .icon:hover{color:white}.icon.liked{color:var(--green)}
 .field{display:flex;flex-direction:column;gap:7px;margin:13px 0;flex:1;min-width:180px}
@@ -758,6 +764,8 @@ const ICON_PATHS={
  heart:'<path d="M20.8 8.8c0 5.2-8.8 11-8.8 11s-8.8-5.8-8.8-11A4.8 4.8 0 0 1 12 6.1a4.8 4.8 0 0 1 8.8 2.7Z"/>',
  history:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
  upload:'<path d="M12 16V4m-5 5 5-5 5 5M4 20h16"/>',
+  download:'<path d="M12 4v12m-5-5 5 5 5-5M4 20h16"/>',
+  check:'<path d="m5 12 4 4L19 6"/>',
  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
  premium:'<path d="m12 3 2.4 5 5.5.8-4 3.9.9 5.5-4.8-2.6-4.8 2.6.9-5.5-4-3.9 5.5-.8z"/>',
  settings:'<circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.7-1.4-2.4 1.4-1.1a8 8 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.7 1.4 2.4-1.4 1.1a8 8 0 0 1 0 2Z"/>',
@@ -788,7 +796,7 @@ const ICON_PATHS={
 };
 function svgIcon(name,filled=false){let path=ICON_PATHS[name]||ICON_PATHS.library;return '<svg class="svg-ico" viewBox="0 0 24 24" aria-hidden="true"'+(filled?' style="fill:currentColor;stroke:currentColor"':'')+'>'+path+'</svg>'}
 function applyIcons(){
- const map={'⌂':'home','⌕':'search','♫':'catalog','♬':'artist','▤':'library','♥':'heart','♡':'heart','◷':'history','↑':'upload','◉':'user','✦':'premium','⚙':'settings','⇥':'logout','▥':'chart','＋':'plus','+':'plus','✎':'edit','×':'close','▣':'connect','♧':'friends','✉':'message','◉':'user','🎤':'mic','↻':'repeat','☷':'queue','🔊':'volume'};
+ const map={'⌂':'home','⌕':'search','♫':'catalog','♬':'artist','▤':'library','♥':'heart','♡':'heart','◷':'history','↑':'upload','↓':'download','◉':'user','✦':'premium','⚙':'settings','⇥':'logout','▥':'chart','＋':'plus','+':'plus','✎':'edit','×':'close','▣':'connect','♧':'friends','✉':'message','◉':'user','🎤':'mic','↻':'repeat','☷':'queue','🔊':'volume'};
  document.querySelectorAll('.ico').forEach(el=>{let k=map[el.textContent.trim()];if(k)el.innerHTML=svgIcon(k)});
  const titleMap={'В избранное':'heart','Убрать из избранного':'heart','Добавить в плейлист':'plus','Изменить':'edit','Удалить':'trash','Очередь':'queue','Звук':'volume','Таймер сна':'sleep','Текст песни':'lyrics'};
  document.querySelectorAll('.icon').forEach(el=>{if(el.querySelector('svg'))return;let k=titleMap[el.title]||map[el.textContent.trim()];if(k)el.innerHTML=svgIcon(k,el.classList.contains('liked'))});
@@ -1199,10 +1207,16 @@ async function tracks(){return (await all("tracks")).filter(t=>t.status==="appro
 function empty(a,b){return `<div class="empty"><b>${esc(a)}</b>${esc(b||"")}</div>`}
 function isOfflineAvailable(t){return !!(t&&(t.offlineAudio instanceof Blob||t.file instanceof Blob))}
 function trackHTML(t,i,own=false){
+ const offline=isOfflineAvailable(t);
+ const offlineAction=t.offlineAudio instanceof Blob
+  ? `<button class="offline-action is-saved" onclick="removeOffline(${t.id})" title="Удалить сохранённую офлайн-копию">${svgIcon("check")}<span>Скачано</span></button>`
+  : t.file instanceof Blob
+   ? `<span class="offline-action is-saved" title="Файл уже хранится на этом устройстве">${svgIcon("check")}<span>На устройстве</span></span>`
+   : `<button class="offline-action" onclick="downloadOffline(${t.id})" title="Скачать трек для офлайн-прослушивания">${svgIcon("download")}<span>Скачать</span></button>`;
  return `<div class="track"><span style="color:#aaa">${i+1}</span><img src="${t.cover?fileURL(t.cover):""}" onerror="this.style.visibility='hidden'">
- <div class="track-info" onclick="playTrack(${t.id})"><b>${esc(t.title)}</b><small>${esc(t.artist||"Неизвестный исполнитель")}${t.ownerName?" · "+esc(t.ownerName):""}</small></div>
+ <div class="track-info" onclick="playTrack(${t.id})"><b>${esc(t.title)}${offline?` <span class="offline-mark">${svgIcon("download")} ОФЛАЙН</span>`:""}</b><small>${esc(t.artist||"Неизвестный исполнитель")}${t.ownerName?" · "+esc(t.ownerName):""}</small></div>
  <span class="track-time">${fmt(t.duration)}</span><div class="track-actions">
- ${t.offlineAudio instanceof Blob?`<button class="icon extra" onclick="removeOffline(${t.id})" title="Удалить офлайн-копию">×</button>`:`<button class="icon extra" onclick="downloadOffline(${t.id})" title="${t.file instanceof Blob?"Уже сохранён локально":"Скачать офлайн"}">${t.file instanceof Blob?"✓":"↓"}</button>`}
+ ${offlineAction}
  <button class="icon ${(user.favorites||[]).includes(t.id)?"liked":""}" data-like-id="${t.id}" onclick="like(${t.id})" title="В избранное">${svgIcon("heart",(user.favorites||[]).includes(t.id))}</button>
  <button class="icon extra" onclick="playlistMenu(${t.id})" title="Добавить в плейлист">＋</button>
  ${own?`<button class="icon extra" onclick="editTrack(${t.id})" title="Изменить">✎</button><button class="icon extra" onclick="deleteTrack(${t.id})" title="Удалить">×</button>`:""}
