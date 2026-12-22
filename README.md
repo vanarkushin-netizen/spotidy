@@ -71,3 +71,10 @@ py discord_presence.py
 New uploads enter the moderation queue and stay private until the owner approves them. The owner dashboard keeps separate views for pending, published, rejected, and all tracks; reviewed tracks remain available for listening, unpublishing, republishing, or deletion. Creators can see each track's moderation state and delete their own uploads from their library.
 
 Published tracks increment a server-side play counter after playback successfully starts. Artist pages show the creator's published track count and combined plays.
+
+
+## Player audio effects
+
+- Browser-side three-band equalizer (bass, mids, treble) with per-browser saved settings.
+- Adjustable crossfade and Automix controls are available in Settings. Crossfade is a client-side volume transition; exact gapless playback depends on browser decoding and source-file encoding.
+- The current service stores uploaded source audio as-is. A selectable lossless/bitrate quality ladder requires server-side transcoding and is not represented as a quality switch until that pipeline exists.
