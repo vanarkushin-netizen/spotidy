@@ -4,14 +4,16 @@ Spotidy — твой музыкальный сервис с общим ката�
 
 ## Discord Rich Presence
 
-Чтобы отображать в Discord название трека и исполнителя, запусти локальный Python-помощник:
+В интеграции уже прописан Discord Application ID `1584821016398405654`. Вручную вводить его не нужно.
+
+На Windows открой PowerShell в папке проекта и выполни:
 
 ```powershell
 py -m pip install -r requirements-discord.txt
 py discord_presence.py
 ```
 
-При первом запуске потребуется Application ID приложения Spotidy из [Discord Developer Portal](https://discord.com/developers/applications).
+Затем открой Discord Desktop и включи показ треков в **Настройки Spotidy → Discord Rich Presence**.
 
 Полная инструкция: [DISCORD_PRESENCE_SETUP.md](DISCORD_PRESENCE_SETUP.md).
 
