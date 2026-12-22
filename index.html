@@ -667,34 +667,6 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .popular-link{display:inline-flex;align-items:center;justify-content:center;padding:8px 11px;border:1px solid #ffffff35;border-radius:20px;color:#fff;text-decoration:none;font-size:11px;font-weight:700;white-space:nowrap}
 .popular-link:hover{border-color:var(--green);color:var(--green)}
 @media(max-width:500px){.popular-track{grid-template-columns:22px 40px minmax(0,1fr) auto;gap:7px;padding:7px 2px}.popular-track img{width:38px;height:38px}.popular-link{padding:7px 8px;font-size:10px}}
-
-.open-audio-panel{margin-top:4px}
-.open-audio-tools{align-items:flex-end;gap:12px}
-.open-audio-tools .field{margin:0;min-width:min(280px,100%)}
-.open-audio-tags{margin:13px 0 4px;gap:7px}
-.open-audio-list{display:flex;flex-direction:column;gap:5px;margin-top:12px}
-.open-audio-result{display:grid;grid-template-columns:38px 46px minmax(0,1fr) auto;gap:11px;align-items:center;padding:9px;border-radius:8px}
-.open-audio-result:hover{background:#ffffff10}
-.open-audio-play{width:34px;height:34px;border:0;border-radius:50%;background:#ffffff12;color:white;display:grid;place-items:center}
-.open-audio-play:hover{background:var(--green);color:#061109}
-.open-audio-play .svg-ico{width:16px;height:16px}
-.open-audio-result img,.open-audio-no-cover{width:46px;height:46px;object-fit:cover;border-radius:5px;background:#282828}
-.open-audio-no-cover{display:grid;place-items:center;color:var(--green);font-size:23px}
-.open-audio-meta{min-width:0;cursor:pointer}
-.open-audio-meta b,.open-audio-meta small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.open-audio-meta small{color:var(--muted);margin-top:4px;font-size:11px}
-.open-audio-meta .open-audio-rights a{color:#8fdaa7;text-decoration:none}
-.open-audio-meta .open-audio-rights a:hover{text-decoration:underline}
-.open-audio-result .offline-action{font-size:11px}
-.open-audio-footnote{font-size:11px;margin:12px 4px 0}
-@media(max-width:600px){
- .open-audio-result{grid-template-columns:34px 40px minmax(0,1fr);gap:8px;padding:8px 2px}
- .open-audio-result img,.open-audio-no-cover{width:40px;height:40px}
- .open-audio-result .offline-action{grid-column:3;justify-self:start;min-height:28px;padding:5px 9px}
- .open-audio-tools .field{min-width:100%}
-}
-
-.open-audio-credit a{color:#8fdaa7;text-decoration:none}.open-audio-credit a:hover{text-decoration:underline}
 </style>
 </head>
 <body>
@@ -719,7 +691,6 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
    <button class="nav active" data-page="home" onclick="go('home')"><span class="ico">⌂</span>Главная</button>
    <button class="nav" data-page="search" onclick="go('search')"><span class="ico">⌕</span>Поиск</button>
     <button class="nav" data-page="catalog" onclick="go('catalog')"><span class="ico">♫</span>Общий каталог</button>
-
   </div>
   <div class="side-library">
    <div class="library-head"><span class="library-title"><span class="ico">▤</span> Твоя библиотека</span><button onclick="createPlaylist()" title="Создать плейлист" aria-label="Создать плейлист"><span class="ico">＋</span></button></div>
@@ -775,7 +746,6 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   <button data-page="home" onclick="go('home')"><span>⌂</span><small>Главная</small></button>
   <button data-page="search" onclick="go('search')"><span>⌕</span><small>Поиск</small></button>
   <button data-page="catalog" onclick="go('catalog')"><span>♫</span><small>Каталог</small></button>
-
   <button data-page="library" onclick="go('library')"><span>▤</span><small>Медиатека</small></button>
   <button data-page="offline" onclick="go('offline')"><span>↓</span><small>Офлайн</small></button>
   <button data-page="favorites" onclick="go('favorites')"><span>♥</span><small>Любимое</small></button>
@@ -899,8 +869,6 @@ let queue=[],qi=0,current=null,shuffle=false,repeat=false,history=[],sleepTimer=
 let backStack=[],forwardStack=[],toastTimer,libraryType="all";
 let currentPageArg=null,viewSequence=0,cloudTracksSyncPromise=null,cloudLibrarySaveTimer=null,searchTimer=null,globalSearchTimer=null,searchRevision=0,trackLoadSequence=0;
 let offlineMode=localStorage.getItem("spotidyOfflineMode")==="1";
-let appleMusicInstance=null,appleMusicInitPromise=null,appleMusicAuthorized=false,appleMusicMode=false,appleMusicCurrent=null,appleMusicQueue=[],appleMusicQueueIndex=-1,appleMusicMuted=false,appleMusicLastVolume=.8;
-let popularChartsClientCache=null,popularChartsClientCacheAt=0,popularChartsClientPromise=null;
 let discordPresenceEnabled=localStorage.getItem("spotidyDiscordPresence")==="1";
 let partySyncTimer=null,partyPushTimer=null,partyPollBusy=false,partyApplying=false,partyLastState=0,partyLastPush=0;
 const objectURLCache=new WeakMap();
@@ -951,159 +919,15 @@ async function apiRequest(path,options={}){
  if(!response.ok)throw new Error(data.detail||data.message||("Ошибка сервера "+response.status));
  return data;
 }
-
-
-async function getPopularCharts(){
- if(!appleMusicInstance&&!appleMusicInitPromise)getAppleMusicInstance().catch(()=>{});
- if(popularChartsClientCache&&Date.now()-popularChartsClientCacheAt<5*60*1000)return popularChartsClientCache;
- if(popularChartsClientPromise)return popularChartsClientPromise;
- popularChartsClientPromise=apiRequest("/api/discover/popular").then(data=>{
-  popularChartsClientCache=data;popularChartsClientCacheAt=Date.now();return data;
- }).finally(()=>{popularChartsClientPromise=null});
- return popularChartsClientPromise;
-}
-async function loadMusicKitScript(){
- if(window.MusicKit)return;
- await new Promise((resolve,reject)=>{
-  let settled=false;
-  const done=()=>{if(settled)return;settled=true;resolve()};
-  const fail=()=>{if(settled)return;settled=true;reject(new Error("Не удалось загрузить MusicKit от Apple"))};
-  document.addEventListener("musickitloaded",done,{once:true});
-  const script=document.createElement("script");
-  script.src="https://js-cdn.music.apple.com/musickit/v3/musickit.js";
-  script.async=true;script.onerror=fail;document.head.appendChild(script);
-  if(window.MusicKit)done();
- });
-}
-async function getAppleMusicInstance(){
- if(appleMusicInstance)return appleMusicInstance;
- if(!appleMusicInitPromise){
-  appleMusicInitPromise=(async()=>{
-   const tokenData=await apiRequest("/api/apple-music/developer-token");
-   if(!tokenData.developer_token)throw new Error("Render не вернул Apple Music developer token");
-   await loadMusicKitScript();
-   await window.MusicKit.configure({
-    developerToken:tokenData.developer_token,
-    app:{name:"Spotidy",build:"2026.12.22"}
-   });
-   const music=window.MusicKit.getInstance();
-   music.addEventListener("playbackStateDidChange",()=>{
-    if(appleMusicMode){
-     updatePlay();updateAppleMusicProgress();
-     const playing=!!music.player?.isPlaying;
-     updateDiscordPresence(!playing);updateDiscordActivity(!playing);
-     const state=music.player?.playbackState;
-     if(state===window.MusicKit?.PlaybackStates?.ended){
-      if(repeat)playAppleMusicQueueIndex(appleMusicQueueIndex,true);
-      else playNextAppleMusicTrack();
-     }
-    }
-   });
-   music.addEventListener("playbackTimeDidChange",updateAppleMusicProgress);
-   music.addEventListener("nowPlayingItemDidChange",updateAppleMusicProgress);
-   appleMusicInstance=music;
-   return music;
-  })().catch(error=>{appleMusicInitPromise=null;throw error});
- }
- return appleMusicInitPromise;
-}
-async function connectAppleMusic(){
- const button=$("appleMusicConnect"),status=$("appleMusicStatus");
- if(button){button.disabled=true;button.textContent="Подключаем..."}
- if(status)status.textContent="Готовим безопасное соединение с Apple Music...";
- try{
-  const music=await getAppleMusicInstance();
-  await music.authorize();
-  appleMusicAuthorized=true;
-  if(status)status.textContent="Apple Music подключён в этом браузере. Можно слушать хиты через нижний плеер.";
-  toast("Apple Music подключён!");
-  return true;
- }catch(error){
-  if(status)status.textContent=String(error?.message||error);
-  toast("Не удалось подключить Apple Music: "+String(error?.message||error));
-  return false;
- }finally{
-  if(button){button.disabled=false;button.textContent=appleMusicAuthorized?"Apple Music подключён":"Подключить Apple Music"}
- }
-}
-function updateAppleMusicProgress(){
- if(!appleMusicMode||!appleMusicInstance)return;
- const player=appleMusicInstance.player;
- const position=Math.max(0,Number(player?.currentPlaybackTime)||0);
- const duration=Math.max(0,Number(player?.currentPlaybackDuration)||0);
- if($("seek"))$("seek").value=duration?position/duration*1000:0;
- if($("elapsed"))$("elapsed").textContent=fmt(position);
- if($("duration"))$("duration").textContent=fmt(duration);
-}
-function updateAppleMusicPlayerMeta(song){
- appleMusicCurrent=song;
- $("pTitle").textContent=song.title||"Apple Music";
- $("pArtist").textContent=(song.artist||"Неизвестный исполнитель")+" · Apple Music";
- $("pCover").src=song.artwork_url||"";
- $("pLike").style.display="none";
-}
-async function playAppleMusicQueueIndex(index,restart=false){
- if(!appleMusicQueue.length)return toast("Очередь Apple Music пуста");
- const song=appleMusicQueue[index];if(!song)return;
- try{
-  const music=await getAppleMusicInstance();
-  if(!appleMusicAuthorized){await music.authorize();appleMusicAuthorized=true}
-  const descriptor=song.music_id?{song:String(song.music_id)}:{url:song.store_url};
-  if(!descriptor.song)throw new Error("У этой песни Apple Music не вернул идентификатор для воспроизведения.");
-  if(!appleMusicMode)audio.pause();
-  await music.setQueue(descriptor);
-  appleMusicMode=true;appleMusicQueueIndex=index;
-  music.player.volume=muted?0:(appleMusicLastVolume||.8);
-  updateAppleMusicPlayerMeta(song);
-  if(restart||!music.player?.isPlaying)await music.play();
-  updatePlay();updateAppleMusicProgress();
-  updateDiscordPresence(false);updateDiscordActivity(false);
- }catch(error){
-  console.error("MusicKit playback:",error);
-  toast("Apple Music не смог запустить трек: "+String(error?.message||error));
- }
-}
-function playPopularTrackAt(index,source="popular"){
- const list=source==="home"?window.spotidyHomePopularSongs:window.spotidyPopularVisibleSongs;
- if(!Array.isArray(list)||!list[index])return toast("Песня не найдена в чарте");
- appleMusicQueue=list.slice();
- return playAppleMusicQueueIndex(index,true);
-}
-function playNextAppleMusicTrack(){
- if(!appleMusicQueue.length)return;
- const index=shuffle?Math.floor(Math.random()*appleMusicQueue.length):(appleMusicQueueIndex+1)%appleMusicQueue.length;
- playAppleMusicQueueIndex(index,true);
-}
-function playAppleMusicQueueAt(index){return playAppleMusicQueueIndex(index,true)}
-function stopAppleMusicMode(){
- if(appleMusicMode&&appleMusicInstance)Promise.resolve(appleMusicInstance.pause()).catch(()=>{});
- appleMusicMode=false;appleMusicCurrent=null;appleMusicQueue=[];appleMusicQueueIndex=-1;
- $("pLike").style.display="";
-}
-async function loadHomePopularCharts(){
- const target=$("homePopular");if(!target)return;
- try{
-  const data=await getPopularCharts();
-  const ru=(data.markets||[]).find(m=>m.code==="ru")?.tracks||[];
-  const en=(data.markets||[]).filter(m=>m.language_group==="en").flatMap(m=>m.tracks||[]);
-  const seen=new Set(),songs=[];
-  for(const song of [...ru.slice(0,5),...en.slice(0,7)]){
-   const key=(song.music_id||song.id||song.title+"-"+song.artist).toString();
-   if(seen.has(key))continue;seen.add(key);songs.push(song);
-  }
-  window.spotidyHomePopularSongs=songs;
-  target.innerHTML=songs.length?`<div class="popular-home-grid">${songs.map((song,i)=>`<div class="popular-home-card"><img src="${esc(song.artwork_url||"")}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div class="popular-home-info"><b>${esc(song.title)}</b><small>${esc(song.artist)} · ${esc(song.market_label)}</small><span class="apple-music-label">Apple Music</span></div><button class="popular-listen" onclick="playPopularTrackAt(${i},'home')" ${song.music_id?"":"disabled"} title="${song.music_id?"Слушать в Spotidy":"Apple Music ID недоступен"}" aria-label="Слушать в Spotidy">${svgIcon("play")}</button></div>`).join("")}</div>` : empty("Пока нет популярных песен","Попробуй открыть чарты чуть позже.");
- }catch(error){target.innerHTML=empty("Популярные песни пока недоступны",esc(error.message))}
-}
 function sendDiscordPresence(payload){
  return fetch(DISCORD_PRESENCE_URL+"/presence",{
   method:"POST",mode:"cors",cache:"no-store",credentials:"omit",keepalive:true,
   headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)
  }).catch(()=>null);
 }
-function getActivePlaybackTrack(){return appleMusicMode?appleMusicCurrent:current}
-function getActivePlaybackPosition(){return appleMusicMode?Number(appleMusicInstance?.player?.currentPlaybackTime)||0:Number(audio.currentTime)||0}
-function updateDiscordPresence(paused=appleMusicMode?!appleMusicInstance?.player?.isPlaying:audio.paused){
+function getActivePlaybackTrack(){return current}
+function getActivePlaybackPosition(){return Number(audio.currentTime)||0}
+function updateDiscordPresence(paused=audio.paused){
  if(!discordPresenceEnabled)return;
  const track=getActivePlaybackTrack();if(!track)return sendDiscordPresence({clear:true});
  const position=Math.max(0,getActivePlaybackPosition());
@@ -1118,7 +942,7 @@ function clearDiscordPresence(){return sendDiscordPresence({clear:true})}
 function setDiscordPresenceEnabled(enabled){
  discordPresenceEnabled=!!enabled;
  localStorage.setItem("spotidyDiscordPresence",discordPresenceEnabled?"1":"0");
- if(discordPresenceEnabled){if(getActivePlaybackTrack())updateDiscordPresence(appleMusicMode?!appleMusicInstance?.player?.isPlaying:audio.paused);toast("Локальная Discord Presence включена")}
+ if(discordPresenceEnabled){if(getActivePlaybackTrack())updateDiscordPresence(audio.paused);toast("Локальная Discord Presence включена")}
  else{clearDiscordPresence();toast("Локальная Discord Presence выключена")}
 }
 
@@ -1169,7 +993,7 @@ async function connectDiscordActivity(){
   if(btn){btn.textContent="Повторить подключение";btn.disabled=false}
  }finally{discordActivityConnecting=false}
 }
-async function updateDiscordActivity(paused=appleMusicMode?!appleMusicInstance?.player?.isPlaying:audio.paused){
+async function updateDiscordActivity(paused=audio.paused){
  const activeTrack=getActivePlaybackTrack();
  if(!discordActivitySdk||!discordActivityAuth||!activeTrack)return;
  try{
@@ -1192,70 +1016,56 @@ async function apiFile(path){
  return await response.blob();
 }
 async function syncCloudTracks(){
-  if(!user?.cloudId)return;
-  const remote=await apiRequest("/api/tracks");
-  const local=await all("tracks");
-  const writes=[];
-  for(const item of remote){
-   const isExternal=!!item.external_provider;
-   const coverUrl=item.cover_url
-    ? (isExternal ? item.cover_url : API_BASE+"/api/public/tracks/"+encodeURIComponent(item.id)+"/cover")
-    : null;
-   const audioUrl=isExternal
-    ? API_BASE+item.audio_url
-    : API_BASE+"/api/public/tracks/"+encodeURIComponent(item.id)+"/audio";
-   const existing=local.find(t=>t.cloudId===item.id);
-   if(existing){
-    existing.owner=item.owner_id===user.cloudId?user.id:null;
-    existing.ownerName=item.owner_name||"Пользователь Spotidy";
-    existing.title=item.title;existing.artist=item.artist;existing.album=item.album||"";
-    existing.genre=item.genre||"";existing.lyrics=item.lyrics||"";
-    existing.duration=Number(item.duration)||0;existing.status="approved";
-    existing.remoteAudioUrl=audioUrl;
-    existing.externalProvider=item.external_provider||"";
-    existing.sourceUrl=item.source_url||"";
-    existing.license=item.license||"";
-    existing.licenseUrl=item.license_url||"";
-    existing.attribution=item.attribution||"";
-    if(!(existing.cover instanceof Blob))existing.cover=coverUrl;
-    writes.push(put("tracks",existing));
-    continue;
-   }
-   const track={
-    cloudId:item.id,owner:item.owner_id===user.cloudId?user.id:null,
-    ownerName:item.owner_name||"Пользователь Spotidy",title:item.title,
-    artist:item.artist,album:item.album||"",genre:item.genre||"",
-    lyrics:item.lyrics||"",duration:Number(item.duration)||0,
-    file:null,remoteAudioUrl:audioUrl,cover:coverUrl,
-    externalProvider:item.external_provider||"",
-    sourceUrl:item.source_url||"",license:item.license||"",
-    licenseUrl:item.license_url||"",attribution:item.attribution||"",
-    status:"approved",created:Number(item.created||0)*1000
-   };
-   writes.push(add("tracks",track));
+ if(!user?.cloudId)return;
+ const remote=await apiRequest("/api/tracks");
+ const local=await all("tracks");
+ const writes=[];
+ for(const item of remote){
+  const coverUrl=item.cover_url?API_BASE+"/api/public/tracks/"+encodeURIComponent(item.id)+"/cover":null;
+  const existing=local.find(t=>t.cloudId===item.id);
+  if(existing){
+   existing.owner=item.owner_id===user.cloudId?user.id:null;
+   existing.ownerName=item.owner_name||"Пользователь Spotidy";
+   existing.title=item.title;existing.artist=item.artist;existing.album=item.album||"";
+   existing.genre=item.genre||"";existing.lyrics=item.lyrics||"";
+   existing.duration=Number(item.duration)||0;existing.status="approved";
+   existing.remoteAudioUrl=API_BASE+"/api/public/tracks/"+encodeURIComponent(item.id)+"/audio";
+   if(!(existing.cover instanceof Blob))existing.cover=coverUrl;
+   writes.push(put("tracks",existing));
+   continue;
   }
-  await Promise.all(writes);
-  const remoteIds=new Set(remote.map(x=>x.id));
-  const stale=local.filter(t=>t.cloudId&&!remoteIds.has(t.cloudId));
-  if(stale.length){
-   const removed=new Set(stale.map(t=>t.id));
-   await Promise.all(stale.map(t=>del("tracks",t.id)));
-   user.favorites=(user.favorites||[]).filter(id=>!removed.has(id));
-   history=history.filter(id=>!removed.has(id));
-   await put("users",user);
-   const playlists=await all("playlists");
-   const playlistWrites=[];
-   for(const p of playlists){
-    const before=p.trackIds||[];
-    p.trackIds=before.filter(id=>!removed.has(id));
-    if(p.trackIds.length!==before.length){
-     playlistWrites.push(put("playlists",p));
-     if(p.cloudId)playlistWrites.push(syncOnePlaylist(p));
-    }
+  const track={
+   cloudId:item.id,owner:item.owner_id===user.cloudId?user.id:null,
+   ownerName:item.owner_name||"Пользователь Spotidy",title:item.title,
+   artist:item.artist,album:item.album||"",genre:item.genre||"",
+   lyrics:item.lyrics||"",duration:Number(item.duration)||0,
+   file:null,remoteAudioUrl:API_BASE+"/api/public/tracks/"+encodeURIComponent(item.id)+"/audio",cover:coverUrl,
+   status:"approved",created:Number(item.created||0)*1000
+  };
+  writes.push(add("tracks",track));
+ }
+ await Promise.all(writes);
+ const remoteIds=new Set(remote.map(x=>x.id));
+ const stale=local.filter(t=>t.cloudId&&!remoteIds.has(t.cloudId));
+ if(stale.length){
+  const removed=new Set(stale.map(t=>t.id));
+  await Promise.all(stale.map(t=>del("tracks",t.id)));
+  user.favorites=(user.favorites||[]).filter(id=>!removed.has(id));
+  history=history.filter(id=>!removed.has(id));
+  await put("users",user);
+  const playlists=await all("playlists");
+  const playlistWrites=[];
+  for(const p of playlists){
+   const before=p.trackIds||[];
+   p.trackIds=before.filter(id=>!removed.has(id));
+   if(p.trackIds.length!==before.length){
+    playlistWrites.push(put("playlists",p));
+    if(p.cloudId)playlistWrites.push(syncOnePlaylist(p));
    }
-   await Promise.all(playlistWrites);
-   await saveCloudLibrary();
   }
+  await Promise.all(playlistWrites);
+  await saveCloudLibrary();
+ }
 }
 
 async function cloudPlaylistPayload(playlist){
@@ -1359,6 +1169,36 @@ async function authSubmit(){
   toast(authMode==="register"?"Аккаунт создан на сервере Spotidy!":"Вход выполнен.");
  }catch(e){toast("Не удалось выполнить вход: "+e.message)}
 }
+async function purgeExternalAutoTracks(){
+ if(!db||!user)return;
+ const local=await all("tracks");
+ const stale=local.filter(t=>
+  !!t.openverseId||!!t.externalProvider||
+  String(t.ownerName||"").toLowerCase().includes("openverse")||
+  String(t.ownerName||"").toLowerCase().includes("internet archive")||
+  String(t.cloudId||"").startsWith("ia_")
+ );
+ if(!stale.length)return;
+ const removed=new Set(stale.map(t=>t.id));
+ await Promise.all(stale.map(t=>del("tracks",t.id)));
+ user.favorites=(user.favorites||[]).filter(id=>!removed.has(id));
+ history=history.filter(id=>!removed.has(id));
+ await put("users",user);
+ const playlists=await all("playlists");
+ for(const playlist of playlists){
+  const before=playlist.trackIds||[];
+  playlist.trackIds=before.filter(id=>!removed.has(id));
+  if(before.length!==playlist.trackIds.length){
+   await put("playlists",playlist);
+   if(playlist.cloudId)syncOnePlaylist(playlist).catch(error=>console.warn("Не удалось обновить плейлист:",error));
+  }
+ }
+ if(current&&removed.has(current.id)){
+  audio.pause();current=null;
+  $("pTitle").textContent="Выбери трек";$("pArtist").textContent="Spotidy";
+ }
+}
+
 async function enter(){
  $("auth").classList.add("hidden");$("app").classList.remove("hidden");
  const theme=getSocial("theme","green"),colors={green:"#1ed760",purple:"#9b7bff",blue:"#4da3ff",red:"#ff647c"};
@@ -1366,6 +1206,7 @@ async function enter(){
  const frame=getSocial("frame","none"),avatar=$("topAvatar");
  if(avatar)avatar.style.boxShadow=frame==="none"?"none":"0 0 0 3px "+({green:"#1ed760",gold:"#f3cc68",purple:"#9b7bff"}[frame]||"#1ed760");
  user.favorites=user.favorites||[];
+ await purgeExternalAutoTracks();
  $("topName").textContent=user.username;
  $("topAvatar").innerHTML=user.avatar?('<img src="'+fileURL(user.avatar)+'">'):esc(user.username[0].toUpperCase());
  $("adminNav").classList.toggle("hidden",user.role!=="admin");
@@ -1436,7 +1277,7 @@ function trackHTML(t,i,own=false){
    ? `<span class="offline-action is-saved" title="Файл уже хранится на этом устройстве">${svgIcon("check")}<span>На устройстве</span></span>`
    : `<button class="offline-action" onclick="downloadOffline(${t.id})" title="Скачать трек для офлайн-прослушивания">${svgIcon("download")}<span>Скачать</span></button>`;
  return `<div class="track"><div class="track-index"><span class="track-index-number">${i+1}</span><button class="track-index-play" onclick="event.stopPropagation();playTrack(${t.id})" title="Воспроизвести" aria-label="Воспроизвести">${svgIcon("play")}</button></div><img src="${t.cover?fileURL(t.cover):""}" onerror="this.style.visibility='hidden'">
- <div class="track-info" onclick="playTrack(${t.id})"><b>${esc(t.title)}${offline?` <span class="offline-mark">${svgIcon("download")} ОФЛАЙН</span>`:""}</b><small>${esc(t.artist||"Неизвестный исполнитель")}${t.ownerName?" · "+esc(t.ownerName):""}</small>${(t.openverseId||t.externalProvider)?'<small class="open-audio-credit"><a href="'+esc(t.sourceUrl||"https://archive.org/")+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">Источник</a> · <a href="'+esc(t.licenseUrl||"https://creativecommons.org/")+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">'+esc((t.license||"Лицензия").toUpperCase())+'</a></small>':""}</div>
+ <div class="track-info" onclick="playTrack(${t.id})"><b>${esc(t.title)}${offline?` <span class="offline-mark">${svgIcon("download")} ОФЛАЙН</span>`:""}</b><small>${esc(t.artist||"Неизвестный исполнитель")}${t.ownerName?" · "+esc(t.ownerName):""}</small></div>
  <span class="track-time">${fmt(t.duration)}</span><div class="track-actions">
  ${offlineAction}
  <button class="icon ${(user.favorites||[]).includes(t.id)?"liked":""}" data-like-id="${t.id}" onclick="like(${t.id})" title="В избранное">${svgIcon("heart",(user.favorites||[]).includes(t.id))}</button>
@@ -1489,8 +1330,8 @@ async function render(p,arg){
  let c=$("content"),ts=await tracks(),mine=ts.filter(t=>t.owner===user.id);
  if(p==="home"){
   let ps=(await all("playlists")).filter(x=>x.owner===user.id);
-  let latest=ts.filter(t=>!t.openverseId&&!t.externalProvider).slice().sort((a,b)=>b.created-a.created).slice(0,6);
-  let community=ts.filter(t=>!t.openverseId&&!t.externalProvider).slice().sort((a,b)=>b.created-a.created).slice(0,8);
+  let latest=ts.slice().sort((a,b)=>b.created-a.created).slice(0,6);
+  let community=ts.slice().sort((a,b)=>b.created-a.created).slice(0,8);
   c.innerHTML=`<div class="home-welcome"><div><div class="eyebrow">SPOTIDY • YOUR MUSIC</div><h1>Хорошего прослушивания, ${esc(user.username)}</h1><p class="sub">Находи новые треки, собирай любимую музыку и слушай вместе с сообществом.</p></div><button class="btn" onclick="go('catalog')">Открыть каталог</button></div>
    <div class="quick-grid">
     <button class="quick-tile" onclick="go('favorites')"><span class="quick-cover quick-fav">♥</span><b>Любимые треки</b><span class="quick-play">${svgIcon("play")}</span></button>
@@ -1506,10 +1347,9 @@ async function render(p,arg){
    <div class="cards">${ps.map(p=>`<div class="card" onclick="go('playlist',${p.id})"><div class="cover">♫</div><b>${esc(p.name)}</b><small>${(p.trackIds||[]).length} треков</small></div>`).join("")||empty("Нет плейлистов","Создай свой первый плейлист.")}</div>
    <div class="section-head"><h2>В музыке сообщества</h2><button onclick="go('catalog')">Открыть общий каталог</button></div>
    <div class="tracks">${community.map((t,i)=>trackHTML(t,i)).join("")||empty("Каталог пока пуст","Загрузи первый трек — он станет доступен всем пользователям.")}</div>`;
-   loadAutomaticOpenAudio();
- }else if(p==="catalog"){
-  let sorted=ts.filter(t=>!t.openverseId).slice().sort((a,b)=>b.created-a.created);
-  c.innerHTML=`<div class="section-head"><div><h1>Общий каталог</h1><p class="sub">Общая библиотека Spotidy: треки пользователей и MP3 с открытыми лицензиями из внешних архивов.</p></div><button class="btn2" onclick="refreshCatalog()">↻ Обновить</button></div><div class="tracks">${sorted.map((t,i)=>trackHTML(t,i,t.owner===user.id)).join("")||empty("Пока нет опубликованных треков","Загрузи свою музыку, чтобы она появилась здесь.")}</div>`;
+    }else if(p==="catalog"){
+  let sorted=ts.slice().sort((a,b)=>b.created-a.created);
+  c.innerHTML=`<div class="section-head"><div><h1>Общий каталог</h1><p class="sub">Музыка, которую загрузили пользователи Spotidy.</p></div><button class="btn2" onclick="refreshCatalog()">↻ Обновить</button></div><div class="tracks">${sorted.map((t,i)=>trackHTML(t,i,t.owner===user.id)).join("")||empty("Пока нет опубликованных треков","Загрузи свою музыку, чтобы она появилась здесь.")}</div>`;
  }else if(p==="library"){
   let allCommunity=ts.slice().sort((a,b)=>b.created-a.created);
   let ownTracks=allCommunity.filter(t=>t.owner===user.id);
@@ -1523,15 +1363,7 @@ async function render(p,arg){
  }else if(p==="favorites"){
   let fav=ts.filter(t=>(user.favorites||[]).includes(t.id));
   c.innerHTML=`<h1>♥ Любимые треки</h1><p class="sub">Твоя коллекция любимой музыки.</p><button class="btn" onclick="playFavorites()">▶ Слушать всё</button><div class="tracks" style="margin-top:15px">${fav.map((t,i)=>trackHTML(t,i)).join("")||empty("Нет любимых треков","Нажми ♥ рядом с песней.")}</div>`;
- }else if(p==="popular"){
-   c.innerHTML=`<div class="section-head"><div><p class="eyebrow">SPOTIDY • CHARTS</p><h1>Популярное 400+</h1><p class="sub">Актуальные музыкальные чарты России и англоязычных рынков.</p></div></div><div class="panel"><div class="row" style="align-items:center;justify-content:space-between"><div><b id="popularCount">Загружаем чарты...</b><p class="sub">Выбирай трек и слушай его в нижнем плеере Spotidy через свой Apple Music аккаунт.</p></div><button class="btn2" onclick="connectAppleMusic()">Подключить Apple Music</button></div><p class="sub">Полные песни доступны пользователям с подходящей подпиской Apple Music. Spotidy не загружает и не хранит эти записи.</p></div><div class="row popular-filters"><button class="chip active" data-popular-filter="all" onclick="filterPopularCharts('all',this)">Все страны</button><button class="chip" data-popular-filter="ru" onclick="filterPopularCharts('ru',this)">Россия</button><button class="chip" data-popular-filter="en" onclick="filterPopularCharts('en',this)">Англоязычные рынки</button></div><div class="field"><input id="popularSearch" placeholder="Поиск по названию или исполнителю..." oninput="searchPopularCharts()"></div><div id="popularResults"><div class="empty"><b>Загружаем популярные песни...</b>Это может занять несколько секунд.</div></div>`;
-   try{
-    window.spotidyPopularCharts=await getPopularCharts();
-    $("popularCount").textContent=window.spotidyPopularCharts.total+" песен в чартах • Россия, США, Великобритания, Канада и Австралия";
-    if(window.spotidyPopularCharts.partial&&window.spotidyPopularCharts.message)toast("Часть чартов недоступна: "+window.spotidyPopularCharts.message);
-    renderPopularCharts();
-   }catch(e){$("popularCount").textContent="Не удалось загрузить чарты";$("popularResults").innerHTML=empty("Популярные песни пока недоступны",esc(e.message));}
-}else if(p==="search"){
+ }else if(p==="search"){
   c.innerHTML=`<h1>Поиск</h1><p class="sub">Ищи музыку, исполнителей, альбомы и жанры в своей коллекции.</p><div class="field"><input id="pageSearch" placeholder="Название трека, альбома или исполнителя..." oninput="searchPage(this.value)"></div><div id="results"></div>`;
  }else if(p==="upload"){
   c.innerHTML=`<h1>Загрузить музыку</h1><p class="sub">Добавь аудиофайл, укажи название, исполнителя и обложку.</p>
@@ -1616,7 +1448,6 @@ async function render(p,arg){
    <button class="btn2" onclick="go('history')">Открыть историю прослушивания</button>`;
  }else if(p==="settings"){
   c.innerHTML=`<h1>Настройки</h1><div class="panel"><h2>Воспроизведение</h2><div class="field"><label>Скорость воспроизведения</label><select onchange="audio.playbackRate=Number(this.value)"><option value="0.5">0.5x</option><option value="0.75">0.75x</option><option value="1" selected>1x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="2">2x</option></select></div><button class="btn2" onclick="toggleMute()">Включить / выключить звук</button></div>
-   <div class="panel"><h2>Apple Music</h2><p class="sub">Подключи Apple Music, чтобы слушать популярные песни прямо в нижнем плеере Spotidy. Для полного каталога нужна подписка Apple Music.</p><p class="sub" id="appleMusicStatus">Apple Music ещё не подключён.</p><button class="btn2" id="appleMusicConnect" onclick="connectAppleMusic()">Подключить Apple Music</button></div>
    <div class="panel"><h2>Discord Activity</h2><p class="sub">Подключи Spotidy внутри Discord, чтобы приложение могло обновлять Rich Presence твоего личного профиля.</p><p class="sub" id="discordActivityStatus">Для подключения открой Spotidy как Activity внутри Discord.</p><button class="btn2" id="discordActivityConnect" onclick="connectDiscordActivity()">Подключить Discord</button><p class="sub">Требуется разрешение rpc.activities.write. Discord может отказать в нём приложениям без одобрения. Секрет приложения хранится только на сервере.</p></div>
    <div class="panel"><h2>Офлайн-режим</h2><p class="sub">Сохраняй аудиофайлы в разделе «Офлайн» и включай режим без сети.</p><button class="btn2" onclick="toggleOfflineMode()">${offlineMode?"Выключить офлайн-режим":"Включить офлайн-режим"}</button><button class="btn2" onclick="go('offline')">Управление загрузками</button></div>
    <div class="panel"><h2>Данные</h2><p class="sub">Музыка, обложки, аккаунты и плейлисты хранятся в этом браузере. Экспорт сохранит резервную копию библиотеки.</p><button class="btn" onclick="exportData()">Экспорт библиотеки</button><label class="file">Импорт библиотеки<input type="file" accept="application/json" onchange="importData(this.files[0])"></label></div>
@@ -1677,28 +1508,6 @@ async function render(p,arg){
   let t=current;if(!t)return c.innerHTML=empty("Нет активного трека","Сначала включи музыку.");
   c.innerHTML=`<h1>Текст песни</h1><h2>${esc(t.title)}</h2><p class="sub">${esc(t.artist)}</p><button class="btn" onclick="openKaraoke()">🎤 Открыть караоке</button><div class="panel" style="white-space:pre-wrap;line-height:1.8">${esc(t.lyrics||"Для этого трека текст не добавлен.")}</div>`;
  }
-}
-let popularChartFilter="all",popularChartLimit=60;
-function filterPopularCharts(mode,button){
- popularChartFilter=mode;popularChartLimit=60;
- document.querySelectorAll("[data-popular-filter]").forEach(x=>x.classList.toggle("active",x===button));
- renderPopularCharts();
-}
-function searchPopularCharts(){popularChartLimit=60;renderPopularCharts()}
-function showMorePopularCharts(){popularChartLimit+=60;renderPopularCharts()}
-function renderPopularCharts(){
- const target=$("popularResults"),data=window.spotidyPopularCharts;
- if(!target||!data)return;
- const markets=(data.markets||[]).filter(m=>popularChartFilter==="all"||(popularChartFilter==="ru"?m.code==="ru":m.language_group==="en"));
- const query=String($("popularSearch")?.value||"").trim().toLowerCase();
- const songs=markets.flatMap(m=>m.tracks||[]).filter(t=>!query||(t.title+" "+t.artist+" "+t.market_label).toLowerCase().includes(query));
- const visible=songs.slice(0,popularChartLimit);
- window.spotidyPopularVisibleSongs=visible;
- target.innerHTML=songs.length?`
-  <div class="section-head"><h2>${songs.length} результатов</h2></div>
-  <div class="tracks popular-tracks">${visible.map((t,i)=>`<div class="popular-track"><span class="popular-rank">${t.rank}</span><img src="${esc(t.artwork_url||"")}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div class="popular-track-info"><b>${esc(t.title)}</b><small>${esc(t.artist)} · ${esc(t.market_label)}</small></div><button class="popular-listen" onclick="playPopularTrackAt(${i},'popular')" ${t.music_id?"":"disabled"} title="${t.music_id?"Слушать в Spotidy":"Apple Music ID недоступен"}">${svgIcon("play")}Слушать</button></div>`).join("")}</div>
-  ${songs.length>popularChartLimit?`<div style="text-align:center;margin:20px"><button class="btn2" onclick="showMorePopularCharts()">Показать ещё 60</button></div>`:""}
- ` : empty("Ничего не найдено","Попробуй изменить запрос или страну.");
 }
 async function uploadTrack(){
  const button=$("uploadButton");
@@ -1855,10 +1664,7 @@ async function like(id){
  if(page==="favorites")await go("favorites");
 }
 
-function likeCurrent(){
- if(appleMusicMode)return toast("Добавление треков Apple Music в избранное Spotidy пока не поддерживается.");
- if(current)like(current.id);
-}
+function likeCurrent(){if(current)like(current.id)}
 function isPartyFollower(){const r=getSocial("party",null);return !!(r&&!r.owner)}
 async function playTrack(id){
  if(isPartyFollower())return toast("В Jam-комнате музыкой управляет владелец.");
@@ -1870,7 +1676,6 @@ async function loadTrack(id,autoplay=true){
  const t=await get("tracks",id);
  if(requestId!==trackLoadSequence)return;
  if(!t)return toast("Трек не найден");
- if(appleMusicMode)stopAppleMusicMode();
  current=t;audio.pause();audio.muted=muted;
  $("pTitle").textContent=t.title;$("pArtist").textContent=t.artist||"Spotidy";
  $("pCover").src=t.cover?fileURL(t.cover):"";
@@ -1894,87 +1699,57 @@ async function loadTrack(id,autoplay=true){
  if(autoplay)audio.play().then(updatePlay).catch(()=>toast("Не удалось начать воспроизведение. Проверь подключение."));
 }
 function updatePlay(){
- const playing=appleMusicMode?!!appleMusicInstance?.player?.isPlaying:!audio.paused;
+ const playing=!audio.paused;
  const button=$("playBtn");
  if(button){button.innerHTML=svgIcon(playing?"pause":"play");button.title=playing?"Пауза":"Воспроизвести";button.setAttribute("aria-label",button.title)}
  $("playerEq")?.classList.toggle("playing",playing);
 }
 function togglePlay(){
  if(isPartyFollower())return toast("В Jam-комнате музыкой управляет владелец.");
- if(appleMusicMode){
-  if(!appleMusicInstance)return toast("Apple Music ещё не подключён.");
-  const playing=!!appleMusicInstance.player?.isPlaying;
-  const action=playing?appleMusicInstance.pause():appleMusicInstance.play();
-  Promise.resolve(action).then(updatePlay).catch(e=>toast("Apple Music: "+String(e.message||e)));
-  return;
- }
  if(!current)return toast("Сначала выбери трек");
  if(audio.paused)audio.play().catch(()=>toast("Не удалось воспроизвести файл"));else audio.pause();
  updatePlay();
 }
 function next(){
  if(isPartyFollower())return toast("В Jam-комнате музыкой управляет владелец.");
- if(appleMusicMode)return playNextAppleMusicTrack();
  if(!queue.length)return;
  qi=shuffle?Math.floor(Math.random()*queue.length):(qi+1)%queue.length;
  loadTrack(queue[qi]);
 }
 function previous(){
  if(isPartyFollower())return toast("В Jam-комнате музыкой управляет владелец.");
- if(appleMusicMode){
-  const position=Number(appleMusicInstance?.player?.currentPlaybackTime)||0;
-  if(position>3&&appleMusicInstance?.player){appleMusicInstance.player.seekToTime(0).then(updateAppleMusicProgress).catch(e=>toast("Не удалось перемотать: "+String(e.message||e)));return}
-  if(!appleMusicQueue.length)return;
-  const index=(appleMusicQueueIndex-1+appleMusicQueue.length)%appleMusicQueue.length;
-  return playAppleMusicQueueIndex(index,true);
- }
  if(audio.currentTime>3){audio.currentTime=0;return}
  if(!queue.length)return;
  qi=(qi-1+queue.length)%queue.length;loadTrack(queue[qi]);
 }
-function toggleShuffle(){shuffle=!shuffle;$("shuffleBtn").classList.toggle("liked",shuffle);if(appleMusicMode&&appleMusicInstance?.player)appleMusicInstance.player.shuffleMode=shuffle?(window.MusicKit?.PlayerShuffleMode?.songs??1):(window.MusicKit?.PlayerShuffleMode?.off??0);toast(shuffle?"Перемешивание включено":"Перемешивание выключено")}
+function toggleShuffle(){shuffle=!shuffle;$("shuffleBtn").classList.toggle("liked",shuffle);toast(shuffle?"Перемешивание включено":"Перемешивание выключено")}
 function toggleRepeat(){repeat=!repeat;$("repeatBtn").classList.toggle("liked",repeat);toast(repeat?"Повтор включён":"Повтор выключен")}
 function seek(v){
  if(isPartyFollower())return toast("В Jam-комнате музыкой управляет владелец.");
- if(appleMusicMode&&appleMusicInstance?.player){
-  const duration=Number(appleMusicInstance.player.currentPlaybackDuration)||0;
-  if(duration)appleMusicInstance.player.seekToTime(duration*v/1000).then(updateAppleMusicProgress).catch(e=>toast("Не удалось перемотать: "+String(e.message||e)));
-  return;
- }
  if(audio.duration){audio.currentTime=audio.duration*v/1000;schedulePartyPublish(250)}
 }
 function setVolume(v){
  const volume=Math.max(0,Math.min(1,Number(v)||0));
- if(appleMusicMode&&appleMusicInstance?.player){appleMusicInstance.player.volume=volume;if(volume>0)appleMusicLastVolume=volume}
- else audio.volume=volume;
+ audio.volume=volume;
  if(volume>0&&muted){muted=false;audio.muted=false}
 }
 function toggleMute(){
  muted=!muted;
- if(appleMusicMode&&appleMusicInstance?.player){
-  if(muted){appleMusicLastVolume=Number(appleMusicInstance.player.volume)||appleMusicLastVolume||.8;appleMusicInstance.player.volume=0}
-  else appleMusicInstance.player.volume=appleMusicLastVolume||.8;
- }else audio.muted=muted;
+ audio.muted=muted;
  toast(muted?"Звук выключен":"Звук включён");
 }
 audio.volume=.8;
 audio.addEventListener("timeupdate",()=>{
- if(appleMusicMode)return;
  $("seek").value=audio.duration?audio.currentTime/audio.duration*1000:0;
  $("elapsed").textContent=fmt(audio.currentTime);$("duration").textContent=fmt(audio.duration);
  if(!partyApplying)publishPartyState();
 });
-audio.addEventListener("play",()=>{updatePlay();if(appleMusicMode)return;schedulePartyPublish(250);updateDiscordPresence(false);updateDiscordActivity(false)});
-audio.addEventListener("pause",()=>{updatePlay();if(appleMusicMode)return;schedulePartyPublish(350);updateDiscordPresence(true);updateDiscordActivity(true)});
+audio.addEventListener("play",()=>{updatePlay();schedulePartyPublish(250);updateDiscordPresence(false);updateDiscordActivity(false)});
+audio.addEventListener("pause",()=>{updatePlay();schedulePartyPublish(350);updateDiscordPresence(true);updateDiscordActivity(true)});
 audio.addEventListener("ended",()=>{if(repeat){audio.currentTime=0;audio.play()}else next()});
 function showModal(html){$("modal").innerHTML=html;$("modalBg").classList.remove("hidden")}
 function closeModal(){$("modalBg").classList.add("hidden")}
 async function showQueue(){
- if(appleMusicMode){
-  const items=appleMusicQueue||[];
-  showModal(`<h2>Очередь Apple Music</h2>${items.map((t,i)=>`<div class="queue-item" role="button" tabindex="0" onclick="closeModal();playAppleMusicQueueAt(${i})"><span class="queue-item-title">${esc(t.title)}<small>${esc(t.artist||"Неизвестный исполнитель")} · Apple Music</small></span></div>`).join("")||empty("Очередь пуста","Выбери песню в популярных чартах.")}`);
-  return;
- }
  let items=await Promise.all(queue.map(id=>get("tracks",id)));
  showModal(`<h2>Очередь воспроизведения</h2>${items.filter(Boolean).map((t,i)=>`<div class="queue-item" role="button" tabindex="0" onclick="qi=${i};loadTrack(${t.id});closeModal()"><span class="queue-item-title">${esc(t.title)}<small>${esc(t.artist||"Неизвестный исполнитель")}</small></span></div>`).join("")||empty("Очередь пуста","Сначала добавь музыку.")}`);
 }
