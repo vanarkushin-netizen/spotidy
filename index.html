@@ -953,82 +953,6 @@ async function apiRequest(path,options={}){
 }
 
 
-function openAudioLicenseLabel(item){
- const code=String(item.license||"").toLowerCase();
- if(code==="cc0")return "CC0";
- if(code==="pdm")return "Public Domain";
- return "CC "+code.toUpperCase()+(item.license_version?" "+item.license_version:"");
-}
-async function importOpenAudioTrack(item){
- if(!item||!item.id)throw new Error("Трек не найден");
- const existing=await all("tracks");
- const local=existing.find(track=>track.openverseId===item.id);
- const source=item.provider||"Openverse";
- if(local){
-  local.remoteAudioUrl=API_BASE+"/api/discover/open-audio/"+encodeURIComponent(item.id)+"/audio";
-  local.cover=item.thumbnail||local.cover||"";
-  local.title=item.title||local.title;
-  local.artist=item.creator||local.artist;
-  local.duration=Number(item.duration)||local.duration||0;
-  local.sourceUrl=item.source_url||local.sourceUrl||"";
-  local.license=item.license||local.license||"";
-  local.licenseUrl=item.license_url||local.licenseUrl||"";
-  local.attribution=item.attribution||local.attribution||"";
-  local.externalProvider=source;
-  local.ownerName=source+" · "+openAudioLicenseLabel(item);
-  await put("tracks",local);
-  return local;
- }
- const track={
-  openverseId:item.id,
-  externalProvider:source,
-  sourceUrl:item.source_url||"",
-  license:item.license||"",
-  licenseVersion:item.license_version||"",
-  licenseUrl:item.license_url||"",
-  attribution:item.attribution||"",
-  title:item.title||"Без названия",
-  artist:item.creator||"Неизвестный автор",
-  album:"Открытая музыка",
-  genre:Array.isArray(item.genres)?item.genres.join(", "):"",
-  lyrics:"",
-  duration:Number(item.duration)||0,
-  remoteAudioUrl:API_BASE+"/api/discover/open-audio/"+encodeURIComponent(item.id)+"/audio",
-  cover:item.thumbnail||"",
-  owner:null,
-  ownerName:source+" · "+openAudioLicenseLabel(item),
-  status:"approved",
-  created:Date.now()
- };
- track.id=await add("tracks",track);
- return track;
-}
-async function loadAutomaticOpenAudio(){
- const target=$("autoMusicTracks");
- if(!target||window.spotidyAutoAudioLoading)return;
- window.spotidyAutoAudioLoading=true;
- target.innerHTML='<div class="empty"><b>Spotidy подбирает музыку...</b>Автоматически загружаем MP3 из открытых источников.</div>';
- try{
-  const data=await apiRequest("/api/discover/open-audio/automatic");
-  const sourceItems=Array.isArray(data.results)?data.results:[];
-  const imported=[];
-  for(const item of sourceItems){
-   try{imported.push(await importOpenAudioTrack(item))}
-   catch(error){console.warn("Не удалось добавить MP3 из открытого каталога:",error)}
-  }
-  const currentTarget=$("autoMusicTracks");
-  if(!currentTarget||page!=="home")return;
-  currentTarget.innerHTML=imported.length
-   ? '<div class="tracks">'+imported.map((track,index)=>trackHTML(track,index)).join("")+'</div>'
-   : empty("Пока не удалось найти подходящие MP3","Spotidy попробует обновить подборку позже.");
-  if(data.partial)console.warn("Openverse feed частично недоступен:",data.message||"");
- }catch(error){
-  const currentTarget=$("autoMusicTracks");
-  if(currentTarget)currentTarget.innerHTML=empty("Не удалось автоматически загрузить музыку",error.message||"Подборка появится после восстановления соединения.");
- }finally{
-  window.spotidyAutoAudioLoading=false;
- }
-}
 async function getPopularCharts(){
  if(!appleMusicInstance&&!appleMusicInitPromise)getAppleMusicInstance().catch(()=>{});
  if(popularChartsClientCache&&Date.now()-popularChartsClientCacheAt<5*60*1000)return popularChartsClientCache;
@@ -1268,56 +1192,70 @@ async function apiFile(path){
  return await response.blob();
 }
 async function syncCloudTracks(){
- if(!user?.cloudId)return;
- const remote=await apiRequest("/api/tracks");
- const local=await all("tracks");
- const writes=[];
- for(const item of remote){
-  const coverUrl=item.cover_url?API_BASE+"/api/public/tracks/"+encodeURIComponent(item.id)+"/cover":null;
-  const existing=local.find(t=>t.cloudId===item.id);
-  if(existing){
-   existing.owner=item.owner_id===user.cloudId?user.id:null;
-   existing.ownerName=item.owner_name||"Пользователь Spotidy";
-   existing.title=item.title;existing.artist=item.artist;existing.album=item.album||"";
-   existing.genre=item.genre||"";existing.lyrics=item.lyrics||"";
-   existing.duration=Number(item.duration)||0;existing.status="approved";
-   existing.remoteAudioUrl=API_BASE+"/api/public/tracks/"+encodeURIComponent(item.id)+"/audio";
-   if(!(existing.cover instanceof Blob))existing.cover=coverUrl;
-   writes.push(put("tracks",existing));
-   continue;
-  }
-  const track={
-   cloudId:item.id,owner:item.owner_id===user.cloudId?user.id:null,
-   ownerName:item.owner_name||"Пользователь Spotidy",title:item.title,
-   artist:item.artist,album:item.album||"",genre:item.genre||"",
-   lyrics:item.lyrics||"",duration:Number(item.duration)||0,
-   file:null,remoteAudioUrl:API_BASE+"/api/public/tracks/"+encodeURIComponent(item.id)+"/audio",cover:coverUrl,
-   status:"approved",created:Number(item.created||0)*1000
-  };
-  writes.push(add("tracks",track));
- }
- await Promise.all(writes);
- const remoteIds=new Set(remote.map(x=>x.id));
- const stale=local.filter(t=>t.cloudId&&!remoteIds.has(t.cloudId));
- if(stale.length){
-  const removed=new Set(stale.map(t=>t.id));
-  await Promise.all(stale.map(t=>del("tracks",t.id)));
-  user.favorites=(user.favorites||[]).filter(id=>!removed.has(id));
-  history=history.filter(id=>!removed.has(id));
-  await put("users",user);
-  const playlists=await all("playlists");
-  const playlistWrites=[];
-  for(const p of playlists){
-   const before=p.trackIds||[];
-   p.trackIds=before.filter(id=>!removed.has(id));
-   if(p.trackIds.length!==before.length){
-    playlistWrites.push(put("playlists",p));
-    if(p.cloudId)playlistWrites.push(syncOnePlaylist(p));
+  if(!user?.cloudId)return;
+  const remote=await apiRequest("/api/tracks");
+  const local=await all("tracks");
+  const writes=[];
+  for(const item of remote){
+   const isExternal=!!item.external_provider;
+   const coverUrl=item.cover_url
+    ? (isExternal ? item.cover_url : API_BASE+"/api/public/tracks/"+encodeURIComponent(item.id)+"/cover")
+    : null;
+   const audioUrl=isExternal
+    ? API_BASE+item.audio_url
+    : API_BASE+"/api/public/tracks/"+encodeURIComponent(item.id)+"/audio";
+   const existing=local.find(t=>t.cloudId===item.id);
+   if(existing){
+    existing.owner=item.owner_id===user.cloudId?user.id:null;
+    existing.ownerName=item.owner_name||"Пользователь Spotidy";
+    existing.title=item.title;existing.artist=item.artist;existing.album=item.album||"";
+    existing.genre=item.genre||"";existing.lyrics=item.lyrics||"";
+    existing.duration=Number(item.duration)||0;existing.status="approved";
+    existing.remoteAudioUrl=audioUrl;
+    existing.externalProvider=item.external_provider||"";
+    existing.sourceUrl=item.source_url||"";
+    existing.license=item.license||"";
+    existing.licenseUrl=item.license_url||"";
+    existing.attribution=item.attribution||"";
+    if(!(existing.cover instanceof Blob))existing.cover=coverUrl;
+    writes.push(put("tracks",existing));
+    continue;
    }
+   const track={
+    cloudId:item.id,owner:item.owner_id===user.cloudId?user.id:null,
+    ownerName:item.owner_name||"Пользователь Spotidy",title:item.title,
+    artist:item.artist,album:item.album||"",genre:item.genre||"",
+    lyrics:item.lyrics||"",duration:Number(item.duration)||0,
+    file:null,remoteAudioUrl:audioUrl,cover:coverUrl,
+    externalProvider:item.external_provider||"",
+    sourceUrl:item.source_url||"",license:item.license||"",
+    licenseUrl:item.license_url||"",attribution:item.attribution||"",
+    status:"approved",created:Number(item.created||0)*1000
+   };
+   writes.push(add("tracks",track));
   }
-  await Promise.all(playlistWrites);
-  await saveCloudLibrary();
- }
+  await Promise.all(writes);
+  const remoteIds=new Set(remote.map(x=>x.id));
+  const stale=local.filter(t=>t.cloudId&&!remoteIds.has(t.cloudId));
+  if(stale.length){
+   const removed=new Set(stale.map(t=>t.id));
+   await Promise.all(stale.map(t=>del("tracks",t.id)));
+   user.favorites=(user.favorites||[]).filter(id=>!removed.has(id));
+   history=history.filter(id=>!removed.has(id));
+   await put("users",user);
+   const playlists=await all("playlists");
+   const playlistWrites=[];
+   for(const p of playlists){
+    const before=p.trackIds||[];
+    p.trackIds=before.filter(id=>!removed.has(id));
+    if(p.trackIds.length!==before.length){
+     playlistWrites.push(put("playlists",p));
+     if(p.cloudId)playlistWrites.push(syncOnePlaylist(p));
+    }
+   }
+   await Promise.all(playlistWrites);
+   await saveCloudLibrary();
+  }
 }
 
 async function cloudPlaylistPayload(playlist){
@@ -1498,7 +1436,7 @@ function trackHTML(t,i,own=false){
    ? `<span class="offline-action is-saved" title="Файл уже хранится на этом устройстве">${svgIcon("check")}<span>На устройстве</span></span>`
    : `<button class="offline-action" onclick="downloadOffline(${t.id})" title="Скачать трек для офлайн-прослушивания">${svgIcon("download")}<span>Скачать</span></button>`;
  return `<div class="track"><div class="track-index"><span class="track-index-number">${i+1}</span><button class="track-index-play" onclick="event.stopPropagation();playTrack(${t.id})" title="Воспроизвести" aria-label="Воспроизвести">${svgIcon("play")}</button></div><img src="${t.cover?fileURL(t.cover):""}" onerror="this.style.visibility='hidden'">
- <div class="track-info" onclick="playTrack(${t.id})"><b>${esc(t.title)}${offline?` <span class="offline-mark">${svgIcon("download")} ОФЛАЙН</span>`:""}</b><small>${esc(t.artist||"Неизвестный исполнитель")}${t.ownerName?" · "+esc(t.ownerName):""}</small>${t.openverseId?'<small class="open-audio-credit"><a href="'+esc(t.sourceUrl||"https://openverse.org/")+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">Источник</a> · <a href="'+esc(t.licenseUrl||"https://creativecommons.org/")+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">'+esc((t.license||"Лицензия").toUpperCase())+'</a></small>':""}</div>
+ <div class="track-info" onclick="playTrack(${t.id})"><b>${esc(t.title)}${offline?` <span class="offline-mark">${svgIcon("download")} ОФЛАЙН</span>`:""}</b><small>${esc(t.artist||"Неизвестный исполнитель")}${t.ownerName?" · "+esc(t.ownerName):""}</small>${(t.openverseId||t.externalProvider)?'<small class="open-audio-credit"><a href="'+esc(t.sourceUrl||"https://archive.org/")+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">Источник</a> · <a href="'+esc(t.licenseUrl||"https://creativecommons.org/")+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">'+esc((t.license||"Лицензия").toUpperCase())+'</a></small>':""}</div>
  <span class="track-time">${fmt(t.duration)}</span><div class="track-actions">
  ${offlineAction}
  <button class="icon ${(user.favorites||[]).includes(t.id)?"liked":""}" data-like-id="${t.id}" onclick="like(${t.id})" title="В избранное">${svgIcon("heart",(user.favorites||[]).includes(t.id))}</button>
@@ -1551,8 +1489,8 @@ async function render(p,arg){
  let c=$("content"),ts=await tracks(),mine=ts.filter(t=>t.owner===user.id);
  if(p==="home"){
   let ps=(await all("playlists")).filter(x=>x.owner===user.id);
-  let latest=ts.filter(t=>!t.openverseId).slice().sort((a,b)=>b.created-a.created).slice(0,6);
-  let community=ts.filter(t=>!t.openverseId).slice().sort((a,b)=>b.created-a.created).slice(0,8);
+  let latest=ts.filter(t=>!t.openverseId&&!t.externalProvider).slice().sort((a,b)=>b.created-a.created).slice(0,6);
+  let community=ts.filter(t=>!t.openverseId&&!t.externalProvider).slice().sort((a,b)=>b.created-a.created).slice(0,8);
   c.innerHTML=`<div class="home-welcome"><div><div class="eyebrow">SPOTIDY • YOUR MUSIC</div><h1>Хорошего прослушивания, ${esc(user.username)}</h1><p class="sub">Находи новые треки, собирай любимую музыку и слушай вместе с сообществом.</p></div><button class="btn" onclick="go('catalog')">Открыть каталог</button></div>
    <div class="quick-grid">
     <button class="quick-tile" onclick="go('favorites')"><span class="quick-cover quick-fav">♥</span><b>Любимые треки</b><span class="quick-play">${svgIcon("play")}</span></button>
@@ -1562,8 +1500,6 @@ async function render(p,arg){
     <button class="quick-tile" onclick="go('wrapped')"><span class="quick-cover quick-stats">▥</span><b>Моя статистика</b><span class="quick-play">${svgIcon("play")}</span></button>
     <button class="quick-tile" onclick="go('premium')"><span class="quick-cover quick-premium">✦</span><b>Spotidy Premium</b><span class="quick-play">${svgIcon("play")}</span></button>
    </div>
-   <div class="section-head"><div><h2>Музыка из разных источников</h2><p class="sub">Spotidy сам находит и добавляет MP3 из каталогов открытой музыки.</p></div></div>
-   <div class="panel open-audio-panel"><div id="autoMusicTracks"><div class="empty"><b>Загружаем MP3...</b>Spotidy автоматически собирает подборку.</div></div></div>
    <div class="section-head"><h2>Недавно добавленные</h2><button onclick="go('catalog')">Смотреть всё</button></div>
    <div class="cards">${latest.map(card).join("")||empty("Пока нет музыки","Загрузи первый трек или открой общий каталог.")}</div>
    <div class="section-head"><h2>Твои плейлисты</h2><button onclick="createPlaylist()">＋ Создать</button></div>
