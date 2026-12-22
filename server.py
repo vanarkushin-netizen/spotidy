@@ -684,28 +684,43 @@ def catalog_track_payload(x):
     }
 
 @app.get("/api/catalog")
-def paged_catalog(limit: int = 36, offset: int = 0, q: str = "", u=Depends(current_user)):
+def paged_catalog(limit: int = 36, offset: int = 0, q: str = "", mine: bool = False, u=Depends(current_user)):
     # Only send the metadata needed for the visible catalog/search page.
     limit = max(1, min(int(limit), 60))
     offset = max(0, min(int(offset), 1000000))
     query = str(q or "").strip()[:100]
     pattern = "%"+query+"%"
-    where = "t.approved=TRUE AND (%s='' OR concat_ws(' ',t.title,t.artist,t.album,t.genre,u.username) ILIKE %s)"
+    where = "t.approved=TRUE AND (%s=FALSE OR t.owner_id=%s) AND (%s='' OR concat_ws(' ',t.title,t.artist,t.album,t.genre,u.username) ILIKE %s)"
     with db_conn() as conn:
         total_row = conn.execute(
             "SELECT COUNT(*) AS total FROM tracks t JOIN users u ON u.id=t.owner_id WHERE "+where,
-            (query,pattern)
+            (mine,u["id"],query,pattern)
         ).fetchone()
         rows = conn.execute(
             "SELECT t.*,u.username AS owner_name FROM tracks t JOIN users u ON u.id=t.owner_id WHERE "+where+
             " ORDER BY t.created DESC LIMIT %s OFFSET %s",
-            (query,pattern,limit,offset)
+            (mine,u["id"],query,pattern,limit,offset)
         ).fetchall()
     return {
         "items":[catalog_track_payload(x) for x in rows],
         "total":int(total_row["total"] if total_row else 0),
         "limit":limit,"offset":offset
     }
+
+@app.get("/api/tracks/lookup")
+def lookup_tracks(ids: str = "", u=Depends(current_user)):
+    # Resolve only the IDs referenced by playlists, likes or listening history.
+    requested = list(dict.fromkeys(x.strip() for x in str(ids or "").split(",") if x.strip()))[:250]
+    if not requested:
+        return {"items":[]}
+    with db_conn() as conn:
+        rows = conn.execute(
+            """SELECT t.*,u.username AS owner_name FROM tracks t
+               JOIN users u ON u.id=t.owner_id
+               WHERE t.approved=TRUE AND t.id=ANY(%s)""",
+            (requested,)
+        ).fetchall()
+    return {"items":[catalog_track_payload(x) for x in rows]}
 
 @app.get("/api/discover")
 def discover_for_user(hour: int = 12, u=Depends(current_user)):
