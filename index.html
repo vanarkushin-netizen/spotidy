@@ -1614,6 +1614,7 @@ function trackHTML(t,i,own=false){
  return `<div class="track"><div class="track-index"><span class="track-index-number">${i+1}</span><button class="track-index-play" onclick="event.stopPropagation();playTrack(${t.id})" title="Воспроизвести" aria-label="Воспроизвести">${svgIcon("play")}</button></div><img src="${t.cover?fileURL(t.cover):""}" onerror="this.style.visibility='hidden'">
  <div class="track-info" onclick="playTrack(${t.id})"><b>${esc(t.title)}${offline?` <span class="offline-mark">${svgIcon("download")} ОФЛАЙН</span>`:""}</b><small>${esc(t.artist||"Неизвестный исполнитель")}${t.ownerName?" · "+(t.ownerCloudId?'<a href="#" onclick="event.preventDefault();event.stopPropagation();go(&quot;artist&quot;,&quot;'+esc(t.ownerCloudId)+'&quot;)">'+esc(t.ownerName)+'</a>':esc(t.ownerName)):""} · <span data-play-count-id="${t.id}">${Number(t.playCount||0).toLocaleString("ru-RU")} прослушиваний</span></small></div>
  <span class="track-time">${fmt(t.duration)}</span><div class="track-actions">
+ <button class="icon" onclick="shareTrack(${t.id})" title="Поделиться">↗</button>
  ${offlineAction}
  <button class="icon ${(user.favorites||[]).includes(t.id)?"liked":""}" data-like-id="${t.id}" onclick="like(${t.id})" title="В избранное">${svgIcon("heart",(user.favorites||[]).includes(t.id))}</button>
  <button class="icon extra" onclick="playlistMenu(${t.id})" title="Добавить в плейлист">＋</button>
@@ -2892,7 +2893,7 @@ async function renderCollaborativePlaylistPage(id){
   return '<span class="pill-tag">'+esc(x.username)+'</span>'+remove;
  }).join("");
  $("content").innerHTML='<div class="section-head" style="margin-top:0"><div><p class="eyebrow">'+(pl.isCollaborator?'СОВМЕСТНЫЙ ПЛЕЙЛИСТ':'ТВОЯ КОЛЛЕКЦИЯ')+'</p><h1>♫ '+esc(pl.name)+'</h1><p class="sub">'+list.length+' треков · '+(pl.ownerName?'Создал '+esc(pl.ownerName):'Твой плейлист')+'</p></div><button class="btn2" onclick="setPlaylistFolder('+pl.id+')">'+svgIcon("folder")+' Папка</button></div>'+
-  '<div class="row"><button class="btn" onclick="playPlaylist('+pl.id+')">▶ Слушать</button><button class="btn2" onclick="renamePlaylist('+pl.id+')">Переименовать</button>'+
+  '<div class="row"><button class="btn" onclick="playPlaylist('+pl.id+')">▶ Слушать</button><button class="btn2" onclick="sharePlaylist('+pl.id+')">↗ Поделиться</button><button class="btn2" onclick="renamePlaylist('+pl.id+')">Переименовать</button>'+
   (pl.owner===user.id?'<button class="btn2" onclick="inviteToPlaylist('+pl.id+')">＋ Пригласить друга</button><button class="danger" onclick="deletePlaylist('+pl.id+')">Удалить</button>':'<span class="pill-tag">У тебя есть доступ к редактированию</span>')+'</div>'+
   '<div class="panel"><div class="row" style="align-items:center"><b>Участники</b><span class="sub">'+collaborators.length+' участников</span></div><div style="margin-top:10px">'+(names||'<span class="sub">Пока только владелец</span>')+'</div></div>'+
   '<div class="tracks" style="margin-top:20px">'+list.map((t,i)=>trackHTML(t,i,true)).join("")+(list.length?'':'<div class="folder-empty">Плейлист пуст. Добавляй музыку через кнопку + в каталоге.</div>')+'</div>';
