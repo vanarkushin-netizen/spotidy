@@ -87,3 +87,12 @@ Published tracks increment a server-side play counter after playback successfull
 - Public JSON share endpoints are available for approved tracks and public playlists.
 - Podcasts, audiobooks, and music-video submissions are stored as pending external HTTPS links and require owner approval before appearing in the media catalogs. These are links to hosted media, not files hosted/transcoded by Spotidy.
 - Premium payments, audio transcoding/quality tiers, guaranteed gapless playback, and cross-device playback handoff still require dedicated provider/streaming infrastructure and are not represented as fully implemented.
+
+## Artist pages and duplicate upload protection
+
+- Artist directory entries open a full creator page with avatar, banner, artist bio, follower count, published-track count, total plays, album groups, popular tracks, and the complete published discography.
+- Artist pages use the account's saved artist name, biography, avatar, and banner. A track's creator link opens the uploader's artist page.
+- Uploads are checked on the server, not only in the browser. Spotidy stores a persistent SHA-256 fingerprint of the audio stream and a normalized title/artist key, so changing a filename, cover, letter case, spaces, punctuation, or MP3 metadata does not create a new upload.
+- Existing tracks are added to the duplicate registry once during the database migration. Registry entries remain after a track is deleted, preventing the same source file from being uploaded again.
+- MP3 tag-only changes are ignored when creating the audio fingerprint. Re-encoding audio changes the underlying stream, so no byte-based hash can prove that two re-encoded files are the same recording; the normalized title/artist check provides an additional duplicate guard.
+
