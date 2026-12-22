@@ -96,3 +96,10 @@ Published tracks increment a server-side play counter after playback successfull
 - Existing tracks are added to the duplicate registry once during the database migration. Registry entries remain after a track is deleted, preventing the same source file from being uploaded again.
 - MP3 tag-only changes are ignored when creating the audio fingerprint. Re-encoding audio changes the underlying stream, so no byte-based hash can prove that two re-encoded files are the same recording; the normalized title/artist check provides an additional duplicate guard.
 
+## Artist accounts and verification
+
+- The first successful music upload permanently marks the account as an artist. This remains true even if the creator later deletes their first upload.
+- Artist pages use a stage name when supplied. Public track credits link the visible performer name directly to the creator's page and do not display the creator's login name.
+- Artist verification is application-based. A creator submits a short explanation and optional evidence links from their profile; only the Spotidy owner can review the request and approve the verified badge. The badge is stored server-side and cannot be set through the normal profile editor.
+- The owner verification queue is available in the owner control center under **Верификация**. Rejected requests may be resubmitted.
+
