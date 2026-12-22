@@ -50,6 +50,8 @@ def init_db():
             description TEXT NOT NULL DEFAULT '', public BOOLEAN NOT NULL DEFAULT TRUE,
             track_ids JSONB NOT NULL DEFAULT '[]'::jsonb, created BIGINT NOT NULL
         )""",
+        "ALTER TABLE playlists ADD COLUMN IF NOT EXISTS folder TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE playlists ADD COLUMN IF NOT EXISTS collaborators JSONB NOT NULL DEFAULT '[]'::jsonb",
         """CREATE TABLE IF NOT EXISTS friendships (
             user_id TEXT NOT NULL REFERENCES users(id), friend_id TEXT NOT NULL REFERENCES users(id),
             created BIGINT NOT NULL, PRIMARY KEY(user_id, friend_id)
@@ -157,6 +159,10 @@ class PlaylistBody(BaseModel):
     description: str = Field(default="", max_length=500)
     public: bool = True
     track_ids: list[str] = Field(default_factory=list)
+    folder: str = Field(default="", max_length=80)
+
+class PlaylistCollaboratorBody(BaseModel):
+    username: str = Field(min_length=3, max_length=24)
 
 class ProfileBody(BaseModel):
     bio: str = Field(default="", max_length=2000)
@@ -523,31 +529,78 @@ def send_message(body: MessageBody, u=Depends(current_user)):
 @app.get("/api/playlists")
 def list_playlists(u=Depends(current_user)):
     with db_conn() as conn:
-        rows = conn.execute("""SELECT p.*, u.username AS owner_name FROM playlists p JOIN users u ON u.id=p.owner_id
-            WHERE p.public=TRUE OR p.owner_id=%s ORDER BY p.created DESC""", (u["id"],)).fetchall()
-    return [{"id":x["id"],"owner_id":x["owner_id"],"owner_name":x["owner_name"],"name":x["name"],"description":x["description"],"public":bool(x["public"]),"track_ids":x["track_ids"],"created":x["created"]} for x in rows]
+        rows = conn.execute("""SELECT p.*, u.username AS owner_name,
+            COALESCE((SELECT jsonb_agg(jsonb_build_object('id',cu.id,'username',cu.username))
+                FROM users cu WHERE p.collaborators ? cu.id), '[]'::jsonb) AS collaborator_users
+            FROM playlists p JOIN users u ON u.id=p.owner_id
+            WHERE p.public=TRUE OR p.owner_id=%s OR p.collaborators ? %s
+            ORDER BY p.created DESC""", (u["id"],u["id"])).fetchall()
+    return [{"id":x["id"],"owner_id":x["owner_id"],"owner_name":x["owner_name"],
+        "name":x["name"],"description":x["description"],"folder":x.get("folder",""),
+        "public":bool(x["public"]),"track_ids":x["track_ids"],"created":x["created"],
+        "collaborators":x.get("collaborators") or [],
+        "collaborator_users":x.get("collaborator_users") or []} for x in rows]
 
 @app.post("/api/playlists")
 def create_playlist(body: PlaylistBody, u=Depends(current_user)):
     pid = str(uuid.uuid4())
     with db_conn() as conn:
-        conn.execute("INSERT INTO playlists(id,owner_id,name,description,public,track_ids,created) VALUES(%s,%s,%s,%s,%s,%s,%s)",
-                     (pid,u["id"],body.name.strip(),body.description,body.public,Jsonb(body.track_ids),int(time.time())))
+        conn.execute("""INSERT INTO playlists(id,owner_id,name,description,public,track_ids,folder,created)
+            VALUES(%s,%s,%s,%s,%s,%s,%s,%s)""",
+            (pid,u["id"],body.name.strip(),body.description,body.public,Jsonb(body.track_ids),body.folder.strip(),int(time.time())))
     return {"id":pid,"ok":True}
 
 @app.put("/api/playlists/{playlist_id}")
 def update_playlist(playlist_id: str, body: PlaylistBody, u=Depends(current_user)):
     with db_conn() as conn:
-        cur = conn.execute("UPDATE playlists SET name=%s,description=%s,public=%s,track_ids=%s WHERE id=%s AND owner_id=%s",
-                           (body.name.strip(),body.description,body.public,Jsonb(body.track_ids),playlist_id,u["id"]))
+        cur = conn.execute("""UPDATE playlists SET name=%s,description=%s,public=%s,track_ids=%s,folder=%s
+            WHERE id=%s AND (owner_id=%s OR collaborators ? %s)""",
+            (body.name.strip(),body.description,body.public,Jsonb(body.track_ids),body.folder.strip(),playlist_id,u["id"],u["id"]))
         if cur.rowcount == 0:
             raise HTTPException(404, "Плейлист не найден или нет прав")
+    return {"ok":True}
+
+@app.post("/api/playlists/{playlist_id}/collaborators")
+def add_playlist_collaborator(playlist_id: str, body: PlaylistCollaboratorBody, u=Depends(current_user)):
+    with db_conn() as conn:
+        playlist = conn.execute("SELECT owner_id FROM playlists WHERE id=%s", (playlist_id,)).fetchone()
+        if not playlist:
+            raise HTTPException(404, "Плейлист не найден")
+        if playlist["owner_id"] != u["id"]:
+            raise HTTPException(403, "Только владелец может приглашать участников")
+        target = conn.execute("SELECT id,username FROM users WHERE username_lower=%s", (body.username.strip().lower(),)).fetchone()
+        if not target:
+            raise HTTPException(404, "Пользователь не найден")
+        if target["id"] == u["id"]:
+            raise HTTPException(400, "Ты уже владелец плейлиста")
+        conn.execute("""UPDATE playlists
+            SET collaborators=CASE WHEN collaborators ? %s THEN collaborators ELSE collaborators || %s END
+            WHERE id=%s AND owner_id=%s""",
+            (target["id"],Jsonb([target["id"]]),playlist_id,u["id"]))
+    return {"ok":True,"username":target["username"]}
+
+@app.delete("/api/playlists/{playlist_id}/collaborators/{username}")
+def remove_playlist_collaborator(playlist_id: str, username: str, u=Depends(current_user)):
+    with db_conn() as conn:
+        playlist = conn.execute("SELECT owner_id FROM playlists WHERE id=%s", (playlist_id,)).fetchone()
+        if not playlist:
+            raise HTTPException(404, "Плейлист не найден")
+        if playlist["owner_id"] != u["id"]:
+            raise HTTPException(403, "Только владелец может удалять участников")
+        target = conn.execute("SELECT id FROM users WHERE username_lower=%s", (username.strip().lower(),)).fetchone()
+        if not target:
+            raise HTTPException(404, "Пользователь не найден")
+        conn.execute("""UPDATE playlists SET collaborators=COALESCE(
+            (SELECT jsonb_agg(value) FROM jsonb_array_elements_text(collaborators) AS item(value) WHERE value <> %s),
+            '[]'::jsonb) WHERE id=%s AND owner_id=%s""", (target["id"],playlist_id,u["id"]))
     return {"ok":True}
 
 @app.delete("/api/playlists/{playlist_id}")
 def delete_playlist(playlist_id: str, u=Depends(current_user)):
     with db_conn() as conn:
-        conn.execute("DELETE FROM playlists WHERE id=%s AND owner_id=%s", (playlist_id,u["id"]))
+        cur=conn.execute("DELETE FROM playlists WHERE id=%s AND owner_id=%s", (playlist_id,u["id"]))
+        if cur.rowcount == 0:
+            raise HTTPException(404, "Плейлист не найден или нет прав")
     return {"ok":True}
 
 @app.post("/api/tracks")
