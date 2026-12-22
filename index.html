@@ -2780,13 +2780,13 @@ async function submitMedia(type){
 }
 async function shareTrack(id){
  const t=await get("tracks",id);if(!t?.cloudId)return toast("Этот трек ещё не опубликован в каталоге");
- const url=API_BASE+"/api/share/track/"+encodeURIComponent(t.cloudId);
+ const url=API_BASE+"/share/track/"+encodeURIComponent(t.cloudId);
  try{await navigator.clipboard.writeText(url);toast("Публичная ссылка на трек скопирована")}
  catch(e){prompt("Ссылка на трек:",url)}
 }
 async function sharePlaylist(id){
  const p=await get("playlists",id);if(!p?.cloudId)return toast("Сначала синхронизируй плейлист с сервером");
- const url=API_BASE+"/api/share/playlist/"+encodeURIComponent(p.cloudId);
+ const url=API_BASE+"/share/playlist/"+encodeURIComponent(p.cloudId);
  try{await navigator.clipboard.writeText(url);toast("Ссылка на публичный плейлист скопирована")}
  catch(e){prompt("Ссылка на плейлист:",url)}
 }
