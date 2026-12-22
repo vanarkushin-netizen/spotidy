@@ -493,7 +493,7 @@ def _ia_item_tracks(doc):
             duration = float(file_info.get("length") or 0)
         except (TypeError, ValueError):
             duration = 0
-        if duration < 12 or duration > 1200:
+        if duration and (duration < 12 or duration > 1200):
             continue
         try:
             size = int(file_info.get("size") or 0)
@@ -514,14 +514,17 @@ def _ia_item_tracks(doc):
     )
     source_url = "https://archive.org/details/" + urllib.parse.quote(identifier, safe="")
     cover_url = "https://archive.org/services/img/" + urllib.parse.quote(identifier, safe="")
-    license_parts = license_url.rstrip("/").split("/")
-    license_code = license_parts[-2] if len(license_parts) > 1 else "by"
-    license_version = license_parts[-1] if license_parts else ""
+    license_parts = [part for part in urllib.parse.urlparse(license_url).path.split("/") if part]
     license_labels = {
         "by": "CC BY", "by-sa": "CC BY-SA",
         "zero": "CC0", "mark": "Public Domain Mark",
     }
-    license_name = (license_labels.get(license_code, "Creative Commons") + (" " + license_version if license_version else "")).strip()
+    license_code = next((part for part in license_parts if part in license_labels), "by")
+    license_index = license_parts.index(license_code)
+    license_version = license_parts[license_index + 1] if license_index + 1 < len(license_parts) else ""
+    if license_version == "us" and license_index + 2 < len(license_parts):
+        license_version += " " + license_parts[license_index + 2]
+    license_name = (license_labels[license_code] + (" " + license_version if license_version else "")).strip()
     safe_id = "ia_" + hashlib.sha1((identifier + "\n" + file_name).encode("utf-8")).hexdigest()[:24]
     track_title = title
     if len(mp3_files) > 1:
@@ -721,11 +724,17 @@ def save_my_library(body: LibraryStateBody, u=Depends(current_user)):
     favorite_ids = list(dict.fromkeys(body.favorite_ids))[:1000]
     history_ids = list(dict.fromkeys(body.history_ids))[:200]
     with db_conn() as conn:
+        requested_ids = list(set(favorite_ids + history_ids))
         valid = conn.execute(
             "SELECT id FROM tracks WHERE approved=TRUE AND id = ANY(%s)",
-            (list(set(favorite_ids + history_ids)),)
+            (requested_ids,)
+        ).fetchall()
+        external_valid = conn.execute(
+            "SELECT id FROM external_tracks WHERE id = ANY(%s)",
+            (requested_ids,)
         ).fetchall()
         allowed = {row["id"] for row in valid}
+        allowed.update(row["id"] for row in external_valid)
         favorite_ids = [x for x in favorite_ids if x in allowed]
         history_ids = [x for x in history_ids if x in allowed]
         conn.execute(
