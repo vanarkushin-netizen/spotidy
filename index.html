@@ -63,8 +63,6 @@ h1{font-size:30px;margin:0 0 8px}h2{font-size:22px;margin:0}
 .cover img{width:100%;height:100%;object-fit:cover}
 .card b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card small{display:block;color:var(--muted);margin-top:7px;line-height:1.4}
-.card-play{position:absolute;right:19px;bottom:67px;width:43px;height:43px;border:0;border-radius:50%;background:var(--green);font-size:18px;opacity:0;transition:.15s}
-.card:hover .card-play{opacity:1;transform:translateY(-3px)}
 .tracks{display:flex;flex-direction:column;gap:3px}
 .track{display:grid;grid-template-columns:25px 45px minmax(0,1fr) 65px auto;gap:12px;align-items:center;padding:8px;border-radius:6px}
 .track:hover{background:#ffffff12}
@@ -80,9 +78,6 @@ h1{font-size:30px;margin:0 0 8px}h2{font-size:22px;margin:0}
 .offline-action.is-saved{color:var(--green);border-color:#1ed76055;background:#1ed7600d}
 .offline-mark{display:inline-flex;align-items:center;gap:3px;margin-left:7px;padding:2px 6px;border-radius:10px;background:#1ed76018;color:var(--green);font-size:9px;font-weight:800;vertical-align:middle;letter-spacing:.3px}
 .offline-mark .svg-ico{width:11px;height:11px}
-.track-play{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;min-width:32px;border:0;border-radius:50%;background:transparent;color:#d7d7d7;cursor:pointer}
-.track-play:hover{background:#ffffff18;color:var(--green)}
-.track-play .svg-ico{width:17px;height:17px}
 .track-info{cursor:pointer}
 .track-info:hover b{color:var(--green)}
 .track-card{cursor:pointer}
@@ -172,8 +167,6 @@ button{transition:background .16s ease,color .16s ease,transform .16s ease,borde
 .icon:hover{background:#ffffff12}
 .play{display:grid;place-items:center;font-size:0;flex:0 0 36px}
 .play .svg-ico{width:17px;height:17px;stroke-width:2.2}
-.card-play{display:grid;place-items:center;font-size:0;box-shadow:0 5px 16px #0007}
-.card-play .svg-ico{width:19px;height:19px;stroke:#07140b;stroke-width:2.5}
 .track{min-height:60px}
 .track-actions{align-items:center}
 .player{min-height:90px}
