@@ -1047,6 +1047,26 @@ h2{font-size:21px;font-weight:740;letter-spacing:-.4px}
  .artist-directory-grid{grid-template-columns:1fr}
 }
 
+
+/* Artist identity, verified badge and owner-reviewed applications */
+.track-artist-link{color:inherit;text-decoration:none;font-weight:650}
+.track-artist-link:hover{color:var(--green);text-decoration:underline}
+.verified-badge{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;gap:5px;border-radius:999px;background:#1ed7601c;color:#1ed760;border:1px solid #1ed76065;padding:4px 9px;font-size:12px;font-weight:800;white-space:nowrap;box-shadow:0 0 15px #1ed76012}
+.verified-badge.compact{width:17px;height:17px;padding:0;font-size:11px;line-height:1;margin-left:4px}
+.artist-profile-copy .verified-badge{font-size:12px;transform:translateY(-3px)}
+.verification-state{display:flex;align-items:flex-start;gap:13px;padding:17px;border-radius:12px;border:1px solid #ffffff16;background:#ffffff08}
+.verification-state.verified{border-color:#1ed76055;background:#1ed7600b}
+.verification-state.rejected{display:block;border-color:#e05a5a55;background:#e05a5a0b;margin:12px 0}
+.verification-status{display:inline-flex;border-radius:99px;padding:5px 10px;font-size:12px;font-weight:700}
+.verification-status.pending{background:#d7a53b1a;color:#e3ba69;border:1px solid #d7a53b55}
+.verification-request{padding:18px 0;border-top:1px solid #ffffff12}
+.verification-request-head{display:flex;align-items:center;gap:13px;margin-bottom:12px}
+.verification-request-head h3{margin:0 0 4px}
+.verification-request>p{line-height:1.55;white-space:pre-wrap}
+.verification-evidence{padding:10px 12px;border-radius:9px;background:#ffffff08;color:#c5c5c5;font-size:13px;overflow-wrap:anywhere;margin:12px 0}
+.verification-request .row{margin-top:14px}
+@media(max-width:600px){.verification-request{padding:14px 0}.verification-request .row>*{flex:1 1 100%}}
+
 </style>
 </head>
 <body>
@@ -1433,7 +1453,7 @@ async function syncCloudTracks(){
   const existing=byCloud.get(item.id);
   if(existing){
    existing.owner=item.owner_id===user.cloudId?user.id:null;existing.ownerCloudId=item.owner_id;
-   existing.ownerName=item.owner_name||"Пользователь Spotidy";
+   existing.ownerName=item.owner_name||"Исполнитель";existing.ownerVerified=!!item.owner_verified;
    existing.title=item.title;existing.artist=item.artist;existing.album=item.album||"";
    existing.genre=item.genre||"";existing.lyrics=item.lyrics||"";
    existing.duration=Number(item.duration)||0;
@@ -1445,7 +1465,7 @@ async function syncCloudTracks(){
   }else{
    const track={
     cloudId:item.id,owner:item.owner_id===user.cloudId?user.id:null,ownerCloudId:item.owner_id,
-    ownerName:item.owner_name||"Пользователь Spotidy",title:item.title,artist:item.artist,
+    ownerName:item.owner_name||"Исполнитель",ownerVerified:!!item.owner_verified,title:item.title,artist:item.artist,
     album:item.album||"",genre:item.genre||"",lyrics:item.lyrics||"",duration:Number(item.duration)||0,
     file:null,remoteAudioUrl:item.audio_url?API_BASE+item.audio_url:null,
     cover:coverUrl,status:item.review_status||(item.approved?"approved":"pending"),
@@ -1548,12 +1568,13 @@ async function syncLocalUser(remote){
  let users=await all("users");
  let local=users.find(x=>x.cloudId===remote.id)||users.find(x=>x.username.toLowerCase()===remote.username.toLowerCase());
  if(!local){
-  local={username:remote.username,role:remote.role==="owner"?"admin":"user",premium:!!remote.premium,demoPremium:false,avatar:remote.avatar||null,banner:remote.banner||null,bio:remote.bio||"",artistName:remote.artist_name||"",artistBio:remote.artist_bio||"",favorites:[],blocked:false,created:remote.created||Date.now(),cloudId:remote.id};
+  local={username:remote.username,role:remote.role==="owner"?"admin":"user",premium:!!remote.premium,demoPremium:false,avatar:remote.avatar||null,banner:remote.banner||null,bio:remote.bio||"",artistName:remote.artist_name||"",artistBio:remote.artist_bio||"",artistSince:Number(remote.artist_since)||0,isArtist:!!remote.is_artist,verified:!!remote.verified,favorites:[],blocked:false,created:remote.created||Date.now(),cloudId:remote.id};
   local.id=await add("users",local);
  }else{
   local.username=remote.username;local.role=remote.role==="owner"?"admin":"user";local.premium=!!remote.premium||!!local.demoPremium;local.cloudId=remote.id;
   local.bio=remote.bio??local.bio??"";local.avatar=remote.avatar||local.avatar||null;local.banner=remote.banner||local.banner||null;
   local.artistName=remote.artist_name??local.artistName??"";local.artistBio=remote.artist_bio??local.artistBio??"";
+  local.artistSince=Number(remote.artist_since)||local.artistSince||0;local.isArtist=!!remote.is_artist||!!local.artistSince||!!local.artistName;local.verified=!!remote.verified;
   await put("users",local);
  }
  return local;
@@ -1692,7 +1713,7 @@ function trackHTML(t,i,own=false){
    ? `<span class="offline-action is-saved" title="Файл уже хранится на этом устройстве">${svgIcon("check")}<span>На устройстве</span></span>`
    : `<button class="offline-action" onclick="downloadOffline(${t.id})" title="Скачать трек для офлайн-прослушивания">${svgIcon("download")}<span>Скачать</span></button>`;
  return `<div class="track"><div class="track-index"><span class="track-index-number">${i+1}</span><button class="track-index-play" onclick="event.stopPropagation();playTrack(${t.id})" title="Воспроизвести" aria-label="Воспроизвести">${svgIcon("play")}</button></div><img src="${t.cover?fileURL(t.cover):""}" onerror="this.style.visibility='hidden'">
- <div class="track-info" onclick="playTrack(${t.id})"><b>${esc(t.title)}${offline?` <span class="offline-mark">${svgIcon("download")} ОФЛАЙН</span>`:""}</b><small>${esc(t.artist||"Неизвестный исполнитель")}${t.ownerName?" · "+(t.ownerCloudId?'<a href="#" onclick="event.preventDefault();event.stopPropagation();go(&quot;artist&quot;,&quot;'+esc(t.ownerCloudId)+'&quot;)">'+esc(t.ownerName)+'</a>':esc(t.ownerName)):""} · <span data-play-count-id="${t.id}">${Number(t.playCount||0).toLocaleString("ru-RU")} прослушиваний</span></small></div>
+ <div class="track-info" onclick="playTrack(${t.id})"><b>${esc(t.title)}${offline?` <span class="offline-mark">${svgIcon("download")} ОФЛАЙН</span>`:""}</b><small>${t.ownerCloudId?'<a class="track-artist-link" href="#" title="Открыть профиль исполнителя" onclick="event.preventDefault();event.stopPropagation();go(&quot;artist&quot;,&quot;'+esc(t.ownerCloudId)+'&quot;)">'+esc(t.artist||t.ownerName||"Исполнитель")+'</a>':esc(t.artist||t.ownerName||"Исполнитель")}${t.ownerVerified?' <span class="verified-badge compact" title="Проверенный исполнитель" aria-label="Проверенный исполнитель">✓</span>':""} · <span data-play-count-id="${t.id}">${Number(t.playCount||0).toLocaleString("ru-RU")} прослушиваний</span></small></div>
  <span class="track-time">${fmt(t.duration)}</span><div class="track-actions">
  <button class="icon" onclick="shareTrack(${t.id})" title="Поделиться">↗</button>
  ${offlineAction}
@@ -1754,7 +1775,7 @@ async function renderArtistProfile(artistId){
   const follows=await apiRequest("/api/follows").catch(()=>[]);
   const followed=follows.some(x=>x.id===a.id);
   const own=!!(user&&user.cloudId===a.id);
-  const name=a.artist_name||a.username||"Исполнитель";
+  const name=a.artist_name||"Исполнитель";
   const ids=artistTracks.map(t=>t.id).join(",");
   const latest=artistTracks.slice().sort((x,y)=>(y.created||0)-(x.created||0));
   const popular=artistTracks.slice().sort((x,y)=>(Number(y.playCount)||0)-(Number(x.playCount)||0));
@@ -1767,7 +1788,7 @@ async function renderArtistProfile(artistId){
    const cover=items.find(t=>t.cover)?.cover;
    return '<div class="artist-release"><div class="artist-release-cover">'+imageHTML(cover)+'</div><div><b>'+esc(album)+'</b><small>'+items.length+' треков</small></div></div>';
   }).join("");
-  const since=a.created?new Date(Number(a.created)*1000).toLocaleDateString("ru-RU",{month:"long",year:"numeric"}):"";
+  const since=(a.artist_since||a.created)?new Date(Number(a.artist_since||a.created)*1000).toLocaleDateString("ru-RU",{month:"long",year:"numeric"}):"";
   const bio=a.artist_bio||a.bio||"Исполнитель Spotidy";
   const personalBio=a.artist_bio&&a.bio&&a.artist_bio!==a.bio?'<p class="artist-personal-bio">'+esc(a.bio)+'</p>':"";
   const banner=a.banner?imageHTML(a.banner):'<div class="artist-banner-placeholder">'+svgIcon("waveform")+'</div>';
@@ -1775,7 +1796,7 @@ async function renderArtistProfile(artistId){
   const playerButtons=ids?'<button class="btn" onclick="playArtistTracks(&quot;'+ids+'&quot;)">'+svgIcon("play")+' Слушать всё</button><button class="btn2" onclick="playArtistTracks(&quot;'+ids+'&quot;,true)">'+svgIcon("shuffle")+' Перемешать</button>':'';
   c.innerHTML='<div class="artist-page">'+
    '<div class="artist-profile-banner">'+banner+'<div class="artist-banner-shade"></div></div>'+
-   '<div class="artist-profile-heading"><div class="artist-profile-avatar">'+imageHTML(a.avatar)+'</div><div class="artist-profile-copy"><p class="eyebrow">SPOTIDY ARTIST</p><h1>'+esc(name)+'</h1><p class="artist-username">@'+esc(a.username||"")+(since?' · В Spotidy с '+esc(since):"")+'</p><p class="artist-bio">'+esc(bio)+'</p>'+personalBio+'<div class="artist-profile-actions">'+playerButtons+followButton+'</div></div></div>'+
+   '<div class="artist-profile-heading"><div class="artist-profile-avatar">'+imageHTML(a.avatar)+'</div><div class="artist-profile-copy"><p class="eyebrow">SPOTIDY ARTIST</p><h1>'+esc(name)+(a.verified?' <span class="verified-badge" title="Проверенный исполнитель">✓ Проверен</span>':"")+'</h1><p class="artist-username">'+(since?'Исполнитель Spotidy с '+esc(since):"Страница исполнителя")+'</p><p class="artist-bio">'+esc(bio)+'</p>'+personalBio+'<div class="artist-profile-actions">'+playerButtons+followButton+'</div></div></div>'+
    '<div class="artist-profile-stats"><div><strong>'+Number(data.track_count||0).toLocaleString("ru-RU")+'</strong><span>Треков</span></div><div><strong>'+Number(data.total_plays||0).toLocaleString("ru-RU")+'</strong><span>Прослушиваний</span></div><div><strong>'+Number(data.follower_count||0).toLocaleString("ru-RU")+'</strong><span>Подписчиков</span></div></div>'+
    (albumCards?'<section class="artist-section"><div class="section-head"><div><h2>Альбомы и релизы</h2><p class="sub">Альбомы, указанные при загрузке треков.</p></div></div><div class="artist-release-grid">'+albumCards+'</div></section>':"")+
    '<section class="artist-section"><div class="section-head"><div><h2>Популярное</h2><p class="sub">Треки с наибольшим количеством прослушиваний.</p></div></div><div class="tracks">'+popular.slice(0,5).map((t,i)=>trackHTML(t,i)).join("")+(popular.length?"":empty("Пока нет опубликованных треков","Песни исполнителя появятся здесь после одобрения модерацией."))+'</div></section>'+
@@ -1823,11 +1844,14 @@ async function render(p,arg){
    $("uploadButton").addEventListener("click",uploadTrack);
    $("autoLyricsTiming").addEventListener("click",autoTimeLyrics);
  }else if(p==="profile"){
-  c.innerHTML=`<h1>Мой профиль</h1><div class="banner" style="${user.banner?`background-image:url('${fileURL(user.banner)}')`:""}"></div>
-   <div class="profile-head"><div class="avatar big-avatar">${user.avatar?`<img src="${fileURL(user.avatar)}">`:esc(user.username[0])}</div><div><h1>${esc(user.username)}</h1>${user.premium?'<span class="badge">✦ PREMIUM</span>':'<span class="sub">Пользователь Spotidy</span>'}</div></div>
-   <div class="panel"><h2>Настройки профиля</h2><div class="field"><label>Описание профиля</label><textarea id="bio">${esc(user.bio||"")}</textarea></div>
-   <div class="row"><div class="field"><label>Аватарка</label><input id="avatarFile" type="file" accept="image/*"></div><div class="field"><label>Баннер</label><input id="bannerFile" type="file" accept="image/*"></div></div><button class="btn" onclick="saveProfile()">Сохранить</button></div>
-   <div class="panel"><h2>Профиль исполнителя</h2><div class="field"><label>Сценическое имя</label><input id="artistName" value="${esc(user.artistName||"")}"></div><div class="field"><label>Описание</label><textarea id="artistBio">${esc(user.artistBio||"")}</textarea></div><button class="btn" onclick="saveArtist()">Сохранить исполнителя</button></div>`;
+  const publicName=user.artistName||(user.isArtist?"Исполнитель":"Пользователь");
+  c.innerHTML='<h1>Мой профиль</h1><div class="banner" style="'+(user.banner?'background-image:url(\''+fileURL(user.banner)+'\')':'')+'"></div>'+
+   '<div class="profile-head"><div class="avatar big-avatar">'+(user.avatar?'<img src="'+fileURL(user.avatar)+'">':'♫')+'</div><div><h1>'+esc(publicName)+(user.verified?' <span class="verified-badge" title="Проверенный исполнитель">✓ Проверен</span>':'')+'</h1>'+(user.premium?'<span class="badge">✦ PREMIUM</span>':'<span class="sub">'+(user.isArtist?'Исполнитель Spotidy':'Пользователь Spotidy')+'</span>')+'</div></div>'+
+   '<div class="panel"><h2>Настройки профиля</h2><div class="field"><label>Описание профиля</label><textarea id="bio">'+esc(user.bio||"")+'</textarea></div>'+
+   '<div class="row"><div class="field"><label>Аватарка</label><input id="avatarFile" type="file" accept="image/*"></div><div class="field"><label>Баннер</label><input id="bannerFile" type="file" accept="image/*"></div></div><button class="btn" onclick="saveProfile()">Сохранить</button></div>'+
+   '<div class="panel"><h2>Профиль исполнителя</h2><p class="sub">'+(user.isArtist?'Твоя публичная страница исполнителя.':'После первой загрузки музыки эта страница исполнителя создастся автоматически.')+'</p><div class="field"><label>Сценическое имя</label><input id="artistName" value="'+esc(user.artistName||"")+'" placeholder="Например, KASPER"></div><div class="field"><label>Описание исполнителя</label><textarea id="artistBio">'+esc(user.artistBio||"")+'</textarea></div><div class="row"><button class="btn" onclick="saveArtist()">Сохранить исполнителя</button>'+(user.isArtist&&user.cloudId?'<button class="btn2" onclick="go(&quot;artist&quot;,&quot;'+esc(user.cloudId)+'&quot;)">Открыть страницу исполнителя</button>':'')+'</div></div>'+
+   '<div class="panel" id="artistVerificationPanel"><h2>Верификация исполнителя</h2><p class="sub">Проверенная галочка выдаётся только владельцем Spotidy после рассмотрения заявки.</p><div class="sub">Загружаем статус…</div></div>';
+  await renderMyArtistVerificationPanel();
  }else if(p==="premium"){
   c.innerHTML=`<div class="premium"><span class="badge">✦ SPOTIDY PREMIUM</span><h1>Твоя музыка.<br>Без ограничений.</h1><p>Особый статус Spotidy, эксклюзивный значок и дополнительные возможности оформления профиля.</p>${user.premium?'<p class="gold-text">✦ Premium уже активирован!</p>':'<button class="btn" onclick="activatePremium()">Активировать Premium в демо</button>'}</div>
    <div class="section-head"><h2>Тарифы</h2></div><div class="plans">
@@ -1849,7 +1873,7 @@ async function render(p,arg){
  }else if(p==="artists"){
   let artists=[];
   try{artists=await apiRequest("/api/artists")}catch(e){return c.innerHTML=empty("Не удалось загрузить исполнителей",esc(e.message))}
-  c.innerHTML='<div class="page-heading"><div><p class="eyebrow">SPOTIDY ARTISTS</p><h1>Исполнители</h1><p class="sub">Открывай страницы авторов, подписывайся и слушай их музыку.</p></div></div><div class="artist-directory-grid">'+artists.map(a=>'<article class="artist-directory-card" onclick="go(&quot;artist&quot;,&quot;'+esc(a.id)+'&quot;)"><div class="artist-directory-avatar">'+imageHTML(a.avatar)+'</div><div class="artist-directory-info"><b>'+esc(a.artist_name||a.username)+'</b><small>@'+esc(a.username)+'</small><p>'+esc(a.artist_bio||"Исполнитель Spotidy")+'</p><div class="artist-directory-stats"><span>'+Number(a.track_count||0)+' треков</span><span>'+Number(a.follower_count||0)+' подписчиков</span><span>'+Number(a.total_plays||0).toLocaleString("ru-RU")+' прослушиваний</span></div></div><span class="artist-directory-arrow">›</span></article>').join("")+(artists.length?"":empty("Пока нет исполнителей","Авторские страницы появятся здесь после заполнения профиля исполнителя или публикации первой песни."))+'</div>';
+  c.innerHTML='<div class="page-heading"><div><p class="eyebrow">SPOTIDY ARTISTS</p><h1>Исполнители</h1><p class="sub">Открывай страницы авторов, подписывайся и слушай их музыку.</p></div></div><div class="artist-directory-grid">'+artists.map(a=>'<article class="artist-directory-card" onclick="go(&quot;artist&quot;,&quot;'+esc(a.id)+'&quot;)"><div class="artist-directory-avatar">'+imageHTML(a.avatar)+'</div><div class="artist-directory-info"><b>'+esc(a.artist_name||"Исполнитель")+(a.verified?' <span class="verified-badge compact" title="Проверенный исполнитель">✓</span>':"")+'</b><small>Профиль исполнителя</small><p>'+esc(a.artist_bio||"Автор музыки Spotidy")+'</p><div class="artist-directory-stats"><span>'+Number(a.track_count||0)+' треков</span><span>'+Number(a.follower_count||0)+' подписчиков</span><span>'+Number(a.total_plays||0).toLocaleString("ru-RU")+' прослушиваний</span></div></div><span class="artist-directory-arrow">›</span></article>').join("")+(artists.length?"":empty("Пока нет исполнителей","Загрузи первый трек — Spotidy автоматически создаст страницу исполнителя."))+'</div>';
  }else if(p==="artist"){
   await renderArtistProfile(arg);
  }else if(p==="notifications"){
@@ -1961,14 +1985,14 @@ async function localizeCatalogItems(items){
   const audioUrl=item.audio_url?API_BASE+item.audio_url:null;
   const coverUrl=item.cover_url?API_BASE+item.cover_url:null;
   if(t){
-   t.owner=item.owner_id===user.cloudId?user.id:null;t.ownerCloudId=item.owner_id;t.ownerName=item.owner_name||"Пользователь Spotidy";
+   t.owner=item.owner_id===user.cloudId?user.id:null;t.ownerCloudId=item.owner_id;t.ownerName=item.owner_name||"Исполнитель";t.ownerVerified=!!item.owner_verified;
    t.title=item.title;t.artist=item.artist;t.album=item.album||"";t.genre=item.genre||"";
    t.lyrics=item.lyrics||"";t.duration=Number(item.duration)||0;t.status=status;
    t.playCount=Number(item.play_count)||0;t.moderationNote=item.moderation_note||"";
    t.remoteAudioUrl=audioUrl;if(!(t.cover instanceof Blob))t.cover=coverUrl;
    await put("tracks",t);
   }else{
-   t={cloudId:item.id,owner:item.owner_id===user.cloudId?user.id:null,ownerCloudId:item.owner_id,ownerName:item.owner_name||"Пользователь Spotidy",
+   t={cloudId:item.id,owner:item.owner_id===user.cloudId?user.id:null,ownerCloudId:item.owner_id,ownerName:item.owner_name||"Исполнитель",ownerVerified:!!item.owner_verified,
     title:item.title,artist:item.artist,album:item.album||"",genre:item.genre||"",lyrics:item.lyrics||"",
     duration:Number(item.duration)||0,file:null,remoteAudioUrl:audioUrl,cover:coverUrl,status,
     playCount:Number(item.play_count)||0,moderationNote:item.moderation_note||"",
@@ -2011,21 +2035,43 @@ async function renderAdminPanel(){
    apiRequest("/api/admin/overview"),
    apiRequest("/api/admin/announcements"),
    apiRequest("/api/admin/settings"),
-   apiRequest("/api/admin/activity?limit=100")
+   apiRequest("/api/admin/activity?limit=100"),
+   apiRequest("/api/owner/artist-verifications?status=pending")
   ]);
-  window.spotidyAdminCache={overview:results[0],announcements:results[1],settings:results[2],activity:results[3]};
+  window.spotidyAdminCache={overview:results[0],announcements:results[1],settings:results[2],activity:results[3],verificationRequests:results[4]};
   adminPaint();
  }catch(e){c.innerHTML=empty("Не удалось открыть админ-панель",esc(e.message))}
 }
 function adminPaint(){
  const c=$("content"),tab=window.spotidyAdminTab||"overview";
- const tabs=[["overview","Обзор"],["moderation","Модерация"],["users","Пользователи"],["stats","Прослушивания"],["announcements","Объявления"],["activity","Журнал"],["settings","Настройки"]];
+ const tabs=[["overview","Обзор"],["moderation","Модерация"],["users","Пользователи"],["verification","Верификация"],["stats","Прослушивания"],["announcements","Объявления"],["activity","Журнал"],["settings","Настройки"]];
  c.innerHTML='<div class="admin-wrap"><header class="admin-hero"><div><span class="admin-live">OWNER CONTROL CENTER</span><h1>Центр управления</h1><p>Статистика, модерация, аккаунты и настройки Spotidy.</p></div><div class="row"><button class="btn2" onclick="adminExportCSV()">Экспорт CSV</button><button class="btn" onclick="renderAdminPanel()">↻ Обновить</button></div></header><nav class="admin-tabs">'+tabs.map(x=>'<button class="admin-tab '+(tab===x[0]?'active':'')+'" onclick="adminSelectTab(&quot;'+x[0]+'&quot;)">'+x[1]+'</button>').join("")+'</nav><section id="adminSection">'+adminRenderSection(tab)+'</section></div>';
 }
-async function adminSelectTab(tab){window.spotidyAdminTab=tab;adminPaint()}
+async function adminSelectTab(tab){window.spotidyAdminTab=tab;if(tab==="verification"){try{window.spotidyAdminCache.verificationRequests=await apiRequest("/api/owner/artist-verifications?status=pending")}catch(e){toast("Нет доступа к заявкам: "+e.message)}}adminPaint()}
+
+function adminRenderVerifications(){
+ const items=window.spotidyAdminCache?.verificationRequests||[];
+ if(!items.length)return '<div class="admin-empty"><b>Новых заявок нет</b><p>Здесь появятся заявки на галочку от исполнителей. Выдавать её может только владелец Spotidy.</p></div>';
+ return '<div class="admin-panel"><div class="admin-panel-head"><div><h2>Заявки на верификацию</h2><p class="sub">Решение владельца Spotidy. Галочка будет показана в каталоге, профиле и рядом с треками.</p></div><span class="admin-pill warn">'+items.length+' ожидают</span></div>'+
+  items.map(x=>'<article class="verification-request"><div class="verification-request-head"><div class="artist-directory-avatar">'+(x.avatar?'<img src="'+esc(x.avatar)+'" alt="">':'♫')+'</div><div><h3>'+esc(x.artist_name||"Исполнитель")+'</h3><small class="sub">Аккаунт для проверки: '+esc(x.account_name||"")+' · '+new Date(Number(x.created)*1000).toLocaleString("ru-RU")+'</small></div></div><p>'+esc(x.reason||"")+'</p>'+(x.evidence_links?'<div class="verification-evidence"><b>Ссылки:</b><br>'+esc(x.evidence_links)+'</div>':"")+
+  '<div class="row"><button class="btn" onclick="adminDecideVerification(&quot;'+esc(x.id)+'&quot;,true)">✓ Подтвердить профиль</button><button class="danger" onclick="adminDecideVerification(&quot;'+esc(x.id)+'&quot;,false)">Отклонить</button></div></article>').join("")+'</div>';
+}
+async function adminDecideVerification(requestId,approved){
+ const note=approved?"":(prompt("Комментарий к отклонению (необязательно):")||"");
+ try{
+  await apiRequest("/api/owner/artist-verifications/"+encodeURIComponent(requestId),{
+   method:"PUT",body:JSON.stringify({approved,note})
+  });
+  toast(approved?"Профиль подтверждён. Галочка выдана.":"Заявка отклонена.");
+  window.spotidyAdminCache.verificationRequests=await apiRequest("/api/owner/artist-verifications?status=pending");
+  window.spotidyAdminTab="verification";adminPaint();
+ }catch(e){toast("Не удалось обработать заявку: "+e.message)}
+}
+
 function adminRenderSection(tab){
  const d=window.spotidyAdminCache||{},o=d.overview||{},s=o.stats||{},tracks=o.tracks||[],users=o.users||[];
  if(tab==="moderation")return adminRenderModeration();
+ if(tab==="verification")return adminRenderVerifications();
  if(tab==="users")return adminRenderUsers();
  if(tab==="stats")return adminRenderStats();
  if(tab==="announcements")return adminRenderAnnouncements();
@@ -2248,6 +2294,44 @@ async function uploadTrack(){
   toast("Трек отправлен на модерацию. Он появится в каталоге после одобрения.");await syncCloudTracksOnce().catch(e=>console.warn(e));await go("library");
  }catch(e){toast("Не удалось загрузить трек: "+e.message)}
  finally{if(audioUrl)URL.revokeObjectURL(audioUrl);if(button){button.dataset.uploading="0";button.disabled=false;button.textContent="Добавить трек"}}
+}
+
+
+async function renderMyArtistVerificationPanel(){
+ const panel=$("artistVerificationPanel");if(!panel)return;
+ try{
+  const data=await apiRequest("/api/me/artist-verification");
+  user.isArtist=!!data.is_artist;user.verified=!!data.verified;
+  await put("users",user);
+  if(!data.is_artist){
+   panel.innerHTML='<h2>Верификация исполнителя</h2><p class="sub">Чтобы подать заявку, сначала загрузи хотя бы один трек. После первой загрузки Spotidy автоматически создаст страницу исполнителя.</p>';
+   return;
+  }
+  if(data.verified){
+   panel.innerHTML='<div class="verification-state verified"><span class="verified-badge">✓</span><div><h2>Исполнитель подтверждён</h2><p class="sub">Владелец Spotidy подтвердил подлинность этого профиля. Галочка видна рядом с именем исполнителя.</p></div></div>';
+   return;
+  }
+  const request=data.request||null;
+  if(request&&request.status==="pending"){
+   panel.innerHTML='<h2>Заявка на проверке</h2><span class="verification-status pending">На рассмотрении</span><p class="sub">Заявка отправлена '+new Date(Number(request.created)*1000).toLocaleString("ru-RU")+'. Владелец Spotidy рассмотрит её вручную.</p><p>'+esc(request.reason||"")+'</p>'+(request.evidence_links?'<p class="sub">'+esc(request.evidence_links)+'</p>':"");
+   return;
+  }
+  const rejected=request&&request.status==="rejected";
+  panel.innerHTML='<h2>Верификация исполнителя</h2><p class="sub">'+(rejected?'Предыдущая заявка не прошла проверку. Ты можешь подать новую.':'Отправь заявку владельцу Spotidy. Он лично проверит профиль и решит, выдавать ли галочку.')+'</p>'+
+   (rejected?'<div class="verification-state rejected"><b>Заявка отклонена</b><p class="sub">'+esc(request.review_note||"Комментарий не указан")+'</p></div>':"")+
+   '<div class="field"><label>Почему профиль нужно подтвердить?</label><textarea id="verificationReason" placeholder="Расскажи о себе как об исполнителе и укажи, где можно проверить твою деятельность."></textarea></div>'+
+   '<div class="field"><label>Ссылки на официальные страницы или подтверждения (необязательно)</label><textarea id="verificationLinks" placeholder="https://..."></textarea></div>'+
+   '<button class="btn" onclick="submitArtistVerification()">Подать заявку на верификацию</button>';
+ }catch(e){panel.innerHTML='<h2>Верификация исполнителя</h2><p class="sub">Не удалось загрузить статус: '+esc(e.message)+'</p>'}
+}
+async function submitArtistVerification(){
+ const reason=$("verificationReason")?.value.trim()||"",evidence_links=$("verificationLinks")?.value.trim()||"";
+ if(reason.length<10)return toast("Добавь описание длиной хотя бы 10 символов.");
+ try{
+  await apiRequest("/api/artist-verification",{method:"POST",body:JSON.stringify({reason,evidence_links})});
+  toast("Заявка отправлена владельцу Spotidy.");
+  await renderMyArtistVerificationPanel();
+ }catch(e){toast("Не удалось отправить заявку: "+e.message)}
 }
 
 async function saveProfile(){
