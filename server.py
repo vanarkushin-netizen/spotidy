@@ -362,6 +362,169 @@ def discover_popular_tracks():
     _popular_charts_cache["payload"] = payload
     return payload
 
+
+OPEN_AUDIO_ALLOWED_LICENSES = {"by", "by-sa", "by-nc", "by-nc-sa", "by-nd", "by-nc-nd", "cc0", "pdm"}
+_open_audio_cache = {}
+_open_audio_detail_cache = {}
+
+def _openverse_json(url):
+    request = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "Spotidy/1.0 (+https://spotidy-api.onrender.com)",
+            "Accept": "application/json",
+        },
+    )
+    with urllib.request.urlopen(request, timeout=15) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+def _normalise_open_audio(item):
+    if not isinstance(item, dict):
+        return None
+    license_code = str(item.get("license") or "").strip().lower()
+    if license_code not in OPEN_AUDIO_ALLOWED_LICENSES:
+        return None
+    provider = str(item.get("provider") or item.get("source") or "Openverse").strip()
+    provider_key = re.sub(r"[^a-z0-9]", "", provider.lower())
+    # FMA and Jamendo have extra hosting/API restrictions; avoid directly re-hosting their files.
+    if provider_key in {"fma", "freemusicarchive", "jamendo"} or "freemusicarchive" in provider_key:
+        return None
+    filetype = str(item.get("filetype") or "").strip().lower()
+    audio_url = str(item.get("url") or "").strip()
+    if filetype not in {"mp3", "mpeg", "audio/mpeg"} or not audio_url.startswith("https://"):
+        return None
+    source_url = str(item.get("foreign_landing_url") or "").strip()
+    license_url = str(item.get("license_url") or "").strip()
+    thumbnail = str(item.get("thumbnail") or "").strip()
+    if not source_url.startswith("https://"):
+        source_url = ""
+    if not license_url.startswith(("https://", "http://")):
+        license_url = ""
+    if not thumbnail.startswith("https://"):
+        thumbnail = ""
+    try:
+        duration = max(0, float(item.get("duration") or 0) / 1000.0)
+    except (TypeError, ValueError):
+        duration = 0
+    return {
+        "id": str(item.get("id") or item.get("identifier") or ""),
+        "title": str(item.get("title") or "Без названия")[:240],
+        "creator": str(item.get("creator") or "Неизвестный автор")[:240],
+        "duration": round(duration, 2),
+        "audio_url": audio_url,
+        "thumbnail": thumbnail,
+        "provider": provider[:100],
+        "source_url": source_url,
+        "license": license_code,
+        "license_version": str(item.get("license_version") or "")[:20],
+        "license_url": license_url,
+        "genres": item.get("genres") if isinstance(item.get("genres"), list) else [],
+        "attribution": str(item.get("attribution") or "")[:1000],
+    }
+
+@app.get("/api/discover/open-audio")
+def discover_open_audio(q: str = "indie pop", page: int = 1, u=Depends(current_user)):
+    query = " ".join(str(q or "").split())[:100] or "indie pop"
+    page = max(1, min(int(page or 1), 100))
+    cache_key = (query.casefold(), page)
+    now = time.time()
+    cached = _open_audio_cache.get(cache_key)
+    if cached and now - cached[0] < 600:
+        return cached[1]
+
+    params = urllib.parse.urlencode({
+        "q": query,
+        "page": page,
+        "page_size": 20,
+        "extension": "mp3",
+        "category": "music",
+    })
+    try:
+        payload = _openverse_json("https://api.openverse.org/v1/audio/?" + params)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 429:
+            raise HTTPException(503, "Openverse временно ограничил частоту поиска. Попробуй немного позже.") from exc
+        raise HTTPException(502, f"Источник аудио вернул ошибку HTTP {exc.code}.") from exc
+    except Exception as exc:
+        raise HTTPException(502, "Не удалось связаться с каталогом открытой музыки.") from exc
+
+    results = []
+    for raw_item in payload.get("results", []) if isinstance(payload, dict) else []:
+        item = _normalise_open_audio(raw_item)
+        if not item or not item["id"]:
+            continue
+        results.append(item)
+        _open_audio_detail_cache[item["id"]] = (now, item)
+    page_count = int(payload.get("page_count") or 0) if isinstance(payload, dict) else 0
+    result = {
+        "query": query,
+        "page": page,
+        "page_count": page_count,
+        "has_more": page < page_count,
+        "count": len(results),
+        "results": results,
+    }
+    _open_audio_cache[cache_key] = (now, result)
+    return result
+
+@app.get("/api/discover/open-audio/{track_id}/audio")
+def stream_open_audio(track_id: str, range_header: Optional[str] = Header(default=None, alias="Range"), u=Depends(current_user)):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{8,100}", track_id):
+        raise HTTPException(400, "Некорректный идентификатор аудио.")
+    now = time.time()
+    cached = _open_audio_detail_cache.get(track_id)
+    item = cached[1] if cached and now - cached[0] < 86400 else None
+    if not item:
+        try:
+            raw_item = _openverse_json("https://api.openverse.org/v1/audio/" + urllib.parse.quote(track_id, safe="") + "/")
+        except Exception as exc:
+            raise HTTPException(502, "Не удалось получить аудиофайл из каталога.") from exc
+        item = _normalise_open_audio(raw_item)
+        if not item or item["id"] != track_id:
+            raise HTTPException(404, "Этот MP3 недоступен или его лицензия не поддерживается.")
+        _open_audio_detail_cache[track_id] = (now, item)
+
+    upstream_request = urllib.request.Request(
+        item["audio_url"],
+        headers={
+            "User-Agent": "Spotidy/1.0 (+https://spotidy-api.onrender.com)",
+            **({"Range": range_header} if range_header else {}),
+        },
+    )
+    try:
+        upstream = urllib.request.urlopen(upstream_request, timeout=30)
+    except urllib.error.HTTPError as exc:
+        raise HTTPException(exc.code if 400 <= exc.code < 500 else 502, "Исходный MP3 сейчас недоступен.") from exc
+    except Exception as exc:
+        raise HTTPException(502, "Не удалось открыть исходный MP3.") from exc
+
+    response_headers = {"Accept-Ranges": upstream.headers.get("Accept-Ranges", "bytes")}
+    for header_name in ("Content-Length", "Content-Range", "Last-Modified", "ETag"):
+        header_value = upstream.headers.get(header_name)
+        if header_value:
+            response_headers[header_name] = header_value
+    response_headers["Cache-Control"] = "private, max-age=900"
+    media_type = upstream.headers.get_content_type() or "audio/mpeg"
+    status_code = getattr(upstream, "status", 200)
+
+    def stream_chunks():
+        try:
+            while True:
+                chunk = upstream.read(64 * 1024)
+                if not chunk:
+                    break
+                yield chunk
+        finally:
+            upstream.close()
+
+    return StreamingResponse(
+        stream_chunks(),
+        status_code=status_code,
+        media_type=media_type if media_type.startswith("audio/") else "audio/mpeg",
+        headers=response_headers,
+    )
+
+
 @app.post("/api/register")
 def register(body: AuthBody):
     name = body.username.strip()
