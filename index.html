@@ -968,6 +968,33 @@ h2{font-size:21px;font-weight:740;letter-spacing:-.4px}
 .mobile-nav::-webkit-scrollbar{display:none}
 @media(max-width:850px){.mobile-nav button{flex:0 0 auto;min-width:46px}.mobile-nav{justify-content:flex-start;gap:8px;padding:7px 10px}}
 
+
+/* Spotidy player polish: true green progress + consistent liked state */
+.progress input[type="range"]{-webkit-appearance:none;appearance:none;accent-color:var(--green);height:5px;min-width:0;background:transparent;border:0;cursor:pointer;outline:none}
+.progress input[type="range"]::-webkit-slider-runnable-track{height:4px;border-radius:999px;background:linear-gradient(90deg,var(--green) 0%,var(--green) var(--range-fill,0%),#555 var(--range-fill,0%),#555 100%);transition:background .12s linear}
+.progress input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:11px;margin-top:-3.5px;border:0;border-radius:50%;background:var(--green);box-shadow:0 0 0 0 #1ed76055;transition:transform .16s ease,box-shadow .16s ease}
+.progress input[type="range"]:hover::-webkit-slider-thumb{transform:scale(1.2);box-shadow:0 0 0 5px #1ed76025}
+.progress input[type="range"]::-moz-range-track{height:4px;border:0;border-radius:999px;background:#555}
+.progress input[type="range"]::-moz-range-progress{height:4px;border-radius:999px;background:var(--green)}
+.progress input[type="range"]::-moz-range-thumb{width:11px;height:11px;border:0;border-radius:50%;background:var(--green)}
+.player-right input[type="range"]{-webkit-appearance:none;appearance:none;height:4px;background:transparent;cursor:pointer}
+.player-right input[type="range"]::-webkit-slider-runnable-track{height:4px;border-radius:999px;background:linear-gradient(90deg,var(--green) 0%,var(--green) var(--range-fill,80%),#555 var(--range-fill,80%),#555 100%)}
+.player-right input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:10px;margin-top:-3px;border:0;border-radius:50%;background:var(--green)}
+.player-right input[type="range"]::-moz-range-track{height:4px;border:0;border-radius:999px;background:#555}
+.player-right input[type="range"]::-moz-range-progress{height:4px;border-radius:999px;background:var(--green)}
+.player-right input[type="range"]::-moz-range-thumb{width:10px;height:10px;border:0;border-radius:50%;background:var(--green)}
+.player #pLike.liked{color:var(--green);background:#1ed76018;border-radius:50%;box-shadow:0 0 0 1px #1ed76025,0 0 18px #1ed76018}
+.player #pLike.liked .svg-ico{fill:var(--green);stroke:var(--green)}
+.player:has(#pLike.liked){border-top-color:#1ed76060;box-shadow:inset 0 1px 0 #1ed7601d}
+.player:has(.player-eq.playing) .now img{animation:spotidyCoverGlow 2.6s ease-in-out infinite alternate}
+.player .play{transition:transform .2s ease,background .2s ease,box-shadow .2s ease}
+.player .play:active{transform:scale(.92)}
+.player .play:hover{box-shadow:0 0 0 7px #1ed76018,0 0 24px #1ed76035}
+.lyric-auto-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:8px}
+.lyric-auto-tools .sub{max-width:520px}
+@keyframes spotidyCoverGlow{from{box-shadow:0 0 0 1px #1ed76022,0 4px 16px #0007}to{box-shadow:0 0 0 3px #1ed76078,0 0 26px #1ed76038}}
+@media(prefers-reduced-motion:reduce){.player:has(.player-eq.playing) .now img{animation:none}}
+
 </style>
 </head>
 <body>
@@ -1689,11 +1716,12 @@ async function render(p,arg){
     <div class="row"><div class="field"><label>Альбом</label><input id="albumName" placeholder="Название альбома"></div><div class="field"><label>Жанр</label><input id="genre" placeholder="Pop, Rock, Electronic..."></div></div>
     <div class="field"><label>Обложка трека</label><input id="coverFile" type="file" accept="image/*"></div>
     <div class="cover" id="coverPreview" style="width:140px">♫</div>
-    <div class="field"><label>Текст песни (необязательно)</label><textarea id="lyrics" placeholder="Добавь текст песни. Например: [00:12.50] Первая строка"></textarea><small class="sub">Для синхронизации добавляй временные метки формата [мм:сс.сс] перед каждой строкой.</small></div>
+    <div class="field"><label>Текст песни (необязательно)</label><textarea id="lyrics" placeholder="Добавь текст, на который у тебя есть права. Например: [00:12.50] Первая строка"></textarea><small class="sub">Для синхронизации добавляй временные метки формата [мм:сс.сс] перед каждой строкой.</small><div class="lyric-auto-tools"><button type="button" class="btn2" id="autoLyricsTiming">Авторасставить таймкоды</button><small class="sub">Расставит примерные метки по длине MP3 для введённых строк. Слова по аудио не распознаёт.</small></div></div>
     <button type="button" class="btn" id="uploadButton">Добавить трек</button>
    </div>`;
   $("coverFile").onchange=()=>{let f=$("coverFile").files[0];if(f)$("coverPreview").innerHTML=`<img src="${fileURL(f)}">`};
    $("uploadButton").addEventListener("click",uploadTrack);
+   $("autoLyricsTiming").addEventListener("click",autoTimeLyrics);
  }else if(p==="profile"){
   c.innerHTML=`<h1>Мой профиль</h1><div class="banner" style="${user.banner?`background-image:url('${fileURL(user.banner)}')`:""}"></div>
    <div class="profile-head"><div class="avatar big-avatar">${user.avatar?`<img src="${fileURL(user.avatar)}">`:esc(user.username[0])}</div><div><h1>${esc(user.username)}</h1>${user.premium?'<span class="badge">✦ PREMIUM</span>':'<span class="sub">Пользователь Spotidy</span>'}</div></div>
@@ -2237,7 +2265,7 @@ async function like(id){
   button.classList.toggle("liked",!liked);
   button.innerHTML=svgIcon("heart",!liked);
  });
- if(current?.id===id)$("pLike").innerHTML=svgIcon("heart",!liked);
+ if(current?.id===id){const playerLike=$("pLike");if(playerLike){playerLike.classList.toggle("liked",!liked);playerLike.innerHTML=svgIcon("heart",!liked);playerLike.setAttribute("aria-pressed",String(!liked));}}
  await put("users",user);
  queueCloudLibrarySave();
  if(page==="favorites")await go("favorites");
@@ -2302,7 +2330,9 @@ async function loadTrack(id,autoplay=true){
  $("pTitle").textContent=t.title;$("pArtist").textContent=t.artist||"Spotidy";
  $("pCover").src=t.cover?fileURL(t.cover):"";
  $("pLike").style.display="";
- $("pLike").innerHTML=svgIcon("heart",(user.favorites||[]).includes(t.id));
+ const playerLike=$("pLike"),trackIsLiked=(user.favorites||[]).includes(t.id);
+ playerLike.classList.toggle("liked",trackIsLiked);playerLike.setAttribute("aria-pressed",String(trackIsLiked));
+ playerLike.innerHTML=svgIcon("heart",trackIsLiked);
  if(audio.dataset.url){URL.revokeObjectURL(audio.dataset.url);audio.dataset.url=""}
  const sourceBlob=t.offlineAudio instanceof Blob?t.offlineAudio:(t.file instanceof Blob?t.file:null);
  if(sourceBlob){
@@ -2367,12 +2397,20 @@ function toggleShuffle(){
  toast(shuffle?"Умное перемешивание включено":"Перемешивание выключено");
 }
 function toggleRepeat(){repeat=!repeat;$("repeatBtn").classList.toggle("liked",repeat);toast(repeat?"Повтор включён":"Повтор выключен")}
+function updateRangeFill(input,value){
+ if(!input)return;
+ const min=Number(input.min||0),max=Number(input.max||100),n=Math.max(min,Math.min(max,Number(value)||0));
+ const percent=max>min?(n-min)/(max-min)*100:0;
+ input.style.setProperty("--range-fill",percent.toFixed(2)+"%");
+}
 function seek(v){
+ const seekControl=$("seek");updateRangeFill(seekControl,v);
  if(isPartyFollower())return toast("В Jam-комнате музыкой управляет владелец.");
  if(audio.duration){audio.currentTime=audio.duration*v/1000;schedulePartyPublish(250)}
 }
 function setVolume(v){
  const volume=Math.max(0,Math.min(1,Number(v)||0));
+ updateRangeFill($("volume"),volume);
  audio.volume=volume;
  if(volume>0&&muted){muted=false;audio.muted=false}
 }
@@ -2383,7 +2421,8 @@ function toggleMute(){
 }
 audio.volume=.8;
 audio.addEventListener("timeupdate",()=>{
- $("seek").value=audio.duration?audio.currentTime/audio.duration*1000:0;
+ const seekControl=$("seek"),seekValue=audio.duration?audio.currentTime/audio.duration*1000:0;
+ if(seekControl){seekControl.value=seekValue;updateRangeFill(seekControl,seekValue)}
  $("elapsed").textContent=fmt(audio.currentTime);$("duration").textContent=fmt(audio.duration);
  if(!partyApplying)publishPartyState();
  handleAutoMix();
@@ -2961,6 +3000,36 @@ function seekLyricLine(index){
  if(line&&line.time!==null){audio.currentTime=line.time;if(audio.paused)audio.play().catch(function(){});syncLyricsHighlight()}
 }
 audio.addEventListener("timeupdate",syncLyricsHighlight);
+
+
+async function autoTimeLyrics(){
+ const field=$("lyrics"),file=$("fileAudio")?.files?.[0];
+ const raw=field?.value||"";
+ if(!raw.trim())return toast("Сначала вставь текст песни, на который у тебя есть права.");
+ if(!file)return toast("Сначала выбери MP3 или другой аудиофайл.");
+ if(/^\\s*\\[\\d{1,2}:\\d{2}(?:\\.\\d{1,3})?\\]/m.test(raw))return toast("В тексте уже есть таймкоды.");
+ const lines=raw.replace(/\\r/g,"").split("\\n").map(x=>x.trim()).filter(Boolean);
+ if(!lines.length)return toast("Не нашёл строк для разметки.");
+ const url=URL.createObjectURL(file),probe=new Audio();
+ const duration=await new Promise(resolve=>{
+  let finished=false;
+  const done=value=>{if(finished)return;finished=true;clearTimeout(timer);probe.removeAttribute("src");probe.load();URL.revokeObjectURL(url);resolve(Number.isFinite(value)?value:0)};
+  const timer=setTimeout(()=>done(0),6000);
+  probe.preload="metadata";
+  probe.addEventListener("loadedmetadata",()=>done(probe.duration),{once:true});
+  probe.addEventListener("error",()=>done(0),{once:true});
+  probe.src=url;
+ });
+ if(!duration||duration<=0)return toast("Не удалось определить длительность аудиофайла.");
+ const span=Math.max(0.1,duration-0.4),step=span/lines.length;
+ const pad=n=>String(n).padStart(2,"0");
+ field.value=lines.map((line,i)=>{
+  const centiseconds=Math.max(0,Math.round(Math.min(duration-0.05,i*step)*100));
+  const minutes=Math.floor(centiseconds/6000),seconds=Math.floor(centiseconds%6000/100),hundredths=centiseconds%100;
+  return "["+pad(minutes)+":"+pad(seconds)+"."+pad(hundredths)+"] "+line;
+ }).join("\\n");
+ toast("Примерные таймкоды добавлены. Проверь совпадение строк с музыкой.");
+}
 
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("./sw.js").catch(()=>{});
 window.addEventListener("pagehide",()=>{clearDiscordPresence();clearDiscordActivity()});
