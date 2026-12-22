@@ -2420,8 +2420,26 @@ async function renderDiscoverPage(){
    '<div class="discover-hero"><div><p class="eyebrow">YOUR DAILY SOUNDTRACK</p><h2>Музыка под твой момент.</h2><p class="sub">Новые находки из библиотеки сообщества Spotidy.</p><button class="btn" onclick="playDiscover(&quot;weekly&quot;)">'+svgIcon("play")+' Включить для тебя</button></div><div class="discover-orbit">'+svgIcon("headphones")+'</div></div>'+
    row("weekly")+row("release")+row("daylist");
  }catch(e){
-  discoveryItems={weekly:[],release:[],daylist:[]};
-  c.innerHTML=empty("Не удалось загрузить рекомендации",esc(e.message));
+  // The server normally builds recommendations. If the connection is unavailable,
+  // keep the page useful with a small fallback from already cached track metadata.
+  const local=await tracks();
+  discoveryItems={
+   weekly:discoverTracks("weekly",local).slice(0,12),
+   release:discoverTracks("release",local).slice(0,12),
+   daylist:discoverTracks("daylist",local).slice(0,12)
+  };
+  if(!local.length){
+   c.innerHTML=empty("Рекомендации пока недоступны","Подключись к интернету или добавь музыку в Spotidy.");
+   return;
+  }
+  const fallbackRow=function(mode,title,desc){
+   const items=discoveryItems[mode]||[];
+   return '<section class="recommendation-section"><div class="section-head"><div><h2>'+title+'</h2><p class="sub">'+desc+'</p></div><button class="btn" onclick="playDiscover(&quot;'+mode+'&quot;)">'+svgIcon("play")+' Слушать</button></div><div class="cards">'+items.slice(0,6).map(card).join("")+'</div></section>';
+  };
+  c.innerHTML='<div class="page-heading"><div><p class="eyebrow">OFFLINE RECOMMENDATIONS</p><h1>Тебе</h1><p class="sub">Серверные рекомендации сейчас недоступны. Используем сохранённую библиотеку.</p></div></div>'+
+   fallbackRow("weekly","Для тебя","Треки из локального каталога.")+
+   fallbackRow("release","Недавно добавленные","Последние треки, сохранённые на этом устройстве.")+
+   fallbackRow("daylist",currentDaylistName(),"Подборка по локальной музыкальной библиотеке.");
  }
 }
 async function playDiscover(mode){
