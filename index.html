@@ -995,6 +995,58 @@ h2{font-size:21px;font-weight:740;letter-spacing:-.4px}
 @keyframes spotidyCoverGlow{from{box-shadow:0 0 0 1px #1ed76022,0 4px 16px #0007}to{box-shadow:0 0 0 3px #1ed76078,0 0 26px #1ed76038}}
 @media(prefers-reduced-motion:reduce){.player:has(.player-eq.playing) .now img{animation:none}}
 
+
+/* Artist profile pages */
+.artist-page{padding-bottom:35px}
+.artist-profile-banner{height:clamp(170px,26vw,300px);position:relative;overflow:hidden;border-radius:16px 16px 0 0;background:linear-gradient(135deg,#183d2a,#101510 55%,#090909)}
+.artist-profile-banner>img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(.85)}
+.artist-banner-placeholder{height:100%;display:grid;place-items:center;color:#ffffff30}
+.artist-banner-placeholder .svg-ico{width:110px;height:110px}
+.artist-banner-shade{position:absolute;inset:0;background:linear-gradient(0deg,#101010 0%,#10101035 70%,#00000012 100%)}
+.artist-profile-heading{display:flex;align-items:flex-end;gap:25px;position:relative;margin:-76px 25px 22px;z-index:1}
+.artist-profile-avatar{width:160px;height:160px;flex:0 0 160px;border-radius:50%;overflow:hidden;border:5px solid #111;background:#202820;display:grid;place-items:center;color:var(--green);font-size:52px;box-shadow:0 10px 35px #0009}
+.artist-profile-avatar img{width:100%;height:100%;object-fit:cover}
+.artist-profile-copy{min-width:0;padding:0 0 7px}
+.artist-profile-copy h1{font-size:clamp(32px,5vw,54px);line-height:1.04;margin:4px 0 8px;overflow-wrap:anywhere}
+.artist-username{font-size:13px;color:#b6b6b6;margin:0 0 10px}
+.artist-bio{max-width:760px;color:#e3e3e3;line-height:1.55;margin:0 0 7px}
+.artist-personal-bio{max-width:760px;color:#a6a6a6;line-height:1.5;margin:4px 0 0}
+.artist-profile-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
+.artist-profile-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:20px 0 28px}
+.artist-profile-stats>div{background:linear-gradient(145deg,#1d241f,#151515);border:1px solid #ffffff12;border-radius:13px;padding:17px 19px}
+.artist-profile-stats strong{display:block;font-size:clamp(22px,3vw,30px);color:#fff;font-weight:800}
+.artist-profile-stats span{display:block;margin-top:5px;color:#a7a7a7;font-size:12px}
+.artist-section{margin:28px 0}
+.artist-release-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:13px}
+.artist-release{display:flex;align-items:center;gap:12px;padding:12px;background:#ffffff09;border:1px solid #ffffff0d;border-radius:12px;min-width:0;transition:transform .2s ease,background .2s ease}
+.artist-release:hover{transform:translateY(-3px);background:#ffffff12}
+.artist-release-cover{width:58px;height:58px;flex:0 0 58px;border-radius:8px;overflow:hidden;background:#262626;display:grid;place-items:center;color:var(--green)}
+.artist-release-cover img{width:100%;height:100%;object-fit:cover}
+.artist-release b,.artist-release small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px}
+.artist-release small{color:#aaa;font-size:11px;margin-top:5px}
+.artist-directory-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:13px}
+.artist-directory-card{position:relative;display:flex;align-items:center;gap:15px;min-width:0;padding:15px;background:#181818;border:1px solid #ffffff0d;border-radius:14px;cursor:pointer;transition:transform .2s ease,border-color .2s ease,background .2s ease}
+.artist-directory-card:hover{transform:translateY(-3px);background:#202520;border-color:#1ed76055}
+.artist-directory-avatar{width:76px;height:76px;flex:0 0 76px;border-radius:50%;overflow:hidden;background:#263329;display:grid;place-items:center;color:var(--green);font-size:26px}
+.artist-directory-avatar img{width:100%;height:100%;object-fit:cover}
+.artist-directory-info{min-width:0;flex:1}
+.artist-directory-info>b,.artist-directory-info>small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.artist-directory-info>small{font-size:11px;color:#888;margin-top:3px}
+.artist-directory-info p{font-size:12px;color:#b3b3b3;line-height:1.35;margin:7px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.artist-directory-stats{display:flex;gap:9px;flex-wrap:wrap;color:#929292;font-size:10px}
+.artist-directory-arrow{font-size:26px;color:#777;margin-left:auto}
+@media(max-width:700px){
+ .artist-profile-heading{align-items:flex-start;flex-direction:column;gap:12px;margin:-52px 15px 20px}
+ .artist-profile-avatar{width:112px;height:112px;flex-basis:112px;border-width:4px}
+ .artist-profile-copy{padding:0}
+ .artist-profile-copy h1{font-size:34px}
+ .artist-profile-stats{gap:7px}
+ .artist-profile-stats>div{padding:12px 10px}
+ .artist-profile-stats strong{font-size:22px}
+ .artist-profile-stats span{font-size:10px}
+ .artist-directory-grid{grid-template-columns:1fr}
+}
+
 </style>
 </head>
 <body>
@@ -1684,6 +1736,54 @@ async function go(p,arg,record=true){
 }
 async function goBack(){let x=backStack.pop();if(!x)return toast("Нет предыдущей страницы");forwardStack.push({page,arg:currentPageArg});await go(x.page,x.arg,false)}
 async function goForward(){let x=forwardStack.pop();if(!x)return toast("Нет следующей страницы");backStack.push({page,arg:currentPageArg});await go(x.page,x.arg,false)}
+
+async function playArtistTracks(idList,randomize=false){
+ let ids=String(idList||"").split(",").map(Number).filter(x=>Number.isFinite(x)&&x>0);
+ if(!ids.length)return toast("У исполнителя пока нет доступных треков.");
+ if(randomize){
+  for(let i=ids.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]]}
+ }
+ queue=ids;qi=0;
+ await loadTrack(queue[0],true);
+}
+async function renderArtistProfile(artistId){
+ const c=$("content");
+ try{
+  const data=await apiRequest("/api/artists/"+encodeURIComponent(String(artistId)));
+  const a=data.artist||{},artistTracks=await localizeCatalogItems(data.tracks||[]);
+  const follows=await apiRequest("/api/follows").catch(()=>[]);
+  const followed=follows.some(x=>x.id===a.id);
+  const own=!!(user&&user.cloudId===a.id);
+  const name=a.artist_name||a.username||"Исполнитель";
+  const ids=artistTracks.map(t=>t.id).join(",");
+  const latest=artistTracks.slice().sort((x,y)=>(y.created||0)-(x.created||0));
+  const popular=artistTracks.slice().sort((x,y)=>(Number(y.playCount)||0)-(Number(x.playCount)||0));
+  const albumMap=new Map();
+  latest.forEach(t=>{
+   const album=String(t.album||"").trim();
+   if(album){if(!albumMap.has(album))albumMap.set(album,[]);albumMap.get(album).push(t)}
+  });
+  const albumCards=Array.from(albumMap.entries()).map(([album,items])=>{
+   const cover=items.find(t=>t.cover)?.cover;
+   return '<div class="artist-release"><div class="artist-release-cover">'+imageHTML(cover)+'</div><div><b>'+esc(album)+'</b><small>'+items.length+' треков</small></div></div>';
+  }).join("");
+  const since=a.created?new Date(Number(a.created)*1000).toLocaleDateString("ru-RU",{month:"long",year:"numeric"}):"";
+  const bio=a.artist_bio||a.bio||"Исполнитель Spotidy";
+  const personalBio=a.artist_bio&&a.bio&&a.artist_bio!==a.bio?'<p class="artist-personal-bio">'+esc(a.bio)+'</p>':"";
+  const banner=a.banner?imageHTML(a.banner):'<div class="artist-banner-placeholder">'+svgIcon("waveform")+'</div>';
+  const followButton=own?'<button class="btn2" onclick="go(&quot;profile&quot;)">Настроить профиль</button>':'<button class="btn" onclick="toggleArtistFollow(&quot;'+esc(a.id)+'&quot;,'+(!followed)+')">'+(followed?"Отписаться":"Подписаться")+'</button>';
+  const playerButtons=ids?'<button class="btn" onclick="playArtistTracks(&quot;'+ids+'&quot;)">'+svgIcon("play")+' Слушать всё</button><button class="btn2" onclick="playArtistTracks(&quot;'+ids+'&quot;,true)">'+svgIcon("shuffle")+' Перемешать</button>':'';
+  c.innerHTML='<div class="artist-page">'+
+   '<div class="artist-profile-banner">'+banner+'<div class="artist-banner-shade"></div></div>'+
+   '<div class="artist-profile-heading"><div class="artist-profile-avatar">'+imageHTML(a.avatar)+'</div><div class="artist-profile-copy"><p class="eyebrow">SPOTIDY ARTIST</p><h1>'+esc(name)+'</h1><p class="artist-username">@'+esc(a.username||"")+(since?' · В Spotidy с '+esc(since):"")+'</p><p class="artist-bio">'+esc(bio)+'</p>'+personalBio+'<div class="artist-profile-actions">'+playerButtons+followButton+'</div></div></div>'+
+   '<div class="artist-profile-stats"><div><strong>'+Number(data.track_count||0).toLocaleString("ru-RU")+'</strong><span>Треков</span></div><div><strong>'+Number(data.total_plays||0).toLocaleString("ru-RU")+'</strong><span>Прослушиваний</span></div><div><strong>'+Number(data.follower_count||0).toLocaleString("ru-RU")+'</strong><span>Подписчиков</span></div></div>'+
+   (albumCards?'<section class="artist-section"><div class="section-head"><div><h2>Альбомы и релизы</h2><p class="sub">Альбомы, указанные при загрузке треков.</p></div></div><div class="artist-release-grid">'+albumCards+'</div></section>':"")+
+   '<section class="artist-section"><div class="section-head"><div><h2>Популярное</h2><p class="sub">Треки с наибольшим количеством прослушиваний.</p></div></div><div class="tracks">'+popular.slice(0,5).map((t,i)=>trackHTML(t,i)).join("")+(popular.length?"":empty("Пока нет опубликованных треков","Песни исполнителя появятся здесь после одобрения модерацией."))+'</div></section>'+
+   '<section class="artist-section"><div class="section-head"><div><h2>Вся музыка</h2><p class="sub">Все опубликованные треки исполнителя.</p></div><span class="sub">'+artistTracks.length+' треков</span></div><div class="tracks">'+latest.map((t,i)=>trackHTML(t,i)).join("")+(latest.length?"":empty("Пока нет музыки","Когда исполнитель опубликует первые треки, они появятся здесь."))+'</div></section>'+
+  '</div>';
+ }catch(e){c.innerHTML=empty("Не удалось загрузить профиль исполнителя",esc(e.message))}
+}
+
 async function render(p,arg){
  const trackPages=new Set(["home","library","favorites","playlist","history","offline","artists","artist","albums","album","party","lyrics","dj","radio","blend"]);
  let c=$("content"),ts=trackPages.has(p)?await tracks():[],mine=ts.filter(t=>t.owner===user.id);
@@ -1749,15 +1849,9 @@ async function render(p,arg){
  }else if(p==="artists"){
   let artists=[];
   try{artists=await apiRequest("/api/artists")}catch(e){return c.innerHTML=empty("Не удалось загрузить исполнителей",esc(e.message))}
-  c.innerHTML='<div class="page-heading"><div><p class="eyebrow">SPOTIDY ARTISTS</p><h1>Исполнители</h1><p class="sub">Авторы музыки и статистика их прослушиваний.</p></div></div><div class="cards">'+artists.map(a=>'<div class="card" onclick="go(&quot;artist&quot;,&quot;'+esc(a.id)+'&quot;)"><div class="cover">'+imageHTML(a.avatar)+'</div><b>'+esc(a.artist_name||a.username)+'</b><small>'+Number(a.track_count||0)+' треков · '+Number(a.total_plays||0).toLocaleString("ru-RU")+' прослушиваний</small></div>').join("")+(artists.length?'':empty("Пока нет исполнителей","Опубликованные треки и страницы авторов появятся здесь."))+'</div>';
+  c.innerHTML='<div class="page-heading"><div><p class="eyebrow">SPOTIDY ARTISTS</p><h1>Исполнители</h1><p class="sub">Открывай страницы авторов, подписывайся и слушай их музыку.</p></div></div><div class="artist-directory-grid">'+artists.map(a=>'<article class="artist-directory-card" onclick="go(&quot;artist&quot;,&quot;'+esc(a.id)+'&quot;)"><div class="artist-directory-avatar">'+imageHTML(a.avatar)+'</div><div class="artist-directory-info"><b>'+esc(a.artist_name||a.username)+'</b><small>@'+esc(a.username)+'</small><p>'+esc(a.artist_bio||"Исполнитель Spotidy")+'</p><div class="artist-directory-stats"><span>'+Number(a.track_count||0)+' треков</span><span>'+Number(a.follower_count||0)+' подписчиков</span><span>'+Number(a.total_plays||0).toLocaleString("ru-RU")+' прослушиваний</span></div></div><span class="artist-directory-arrow">›</span></article>').join("")+(artists.length?"":empty("Пока нет исполнителей","Авторские страницы появятся здесь после заполнения профиля исполнителя или публикации первой песни."))+'</div>';
  }else if(p==="artist"){
-  try{
-   const data=await apiRequest("/api/artists/"+encodeURIComponent(String(arg)));
-   const a=data.artist,artistTracks=await localizeCatalogItems(data.tracks||[]);
-   const avatar=imageHTML(a.avatar);
-   const followed=(await apiRequest("/api/follows").catch(()=>[])).some(x=>x.id===a.id);
-   c.innerHTML='<div class="profile-head" style="margin:0 0 25px"><div class="cover" style="width:140px;height:140px;border-radius:50%">'+avatar+'</div><div><p class="eyebrow">SPOTIDY ARTIST</p><h1>'+esc(a.artist_name||a.username)+'</h1><p class="sub">'+esc(a.artist_bio||"Автор музыки Spotidy")+'</p><button class="btn" onclick="toggleArtistFollow(&quot;'+esc(a.id)+'&quot;,'+(!followed)+')">'+(followed?"Отписаться":"Подписаться")+'</button></div></div><div class="artist-stats"><div class="artist-stat"><span>Опубликовано треков</span><strong>'+Number(data.track_count||0).toLocaleString("ru-RU")+'</strong></div><div class="artist-stat"><span>Всего прослушиваний</span><strong>'+Number(data.total_plays||0).toLocaleString("ru-RU")+'</strong></div></div><div class="section-head"><div><h2>Музыка автора</h2><p class="sub">Количество прослушиваний указано у каждого трека.</p></div></div><div class="tracks">'+artistTracks.map((t,i)=>trackHTML(t,i)).join("")+(artistTracks.length?'':empty("У автора пока нет опубликованных треков",""))+'</div>';
-  }catch(e){c.innerHTML=empty("Не удалось загрузить профиль автора",esc(e.message))}
+  await renderArtistProfile(arg);
  }else if(p==="notifications"){
   const data=await apiRequest("/api/notifications").catch(()=>({items:[],unread:0}));
   c.innerHTML='<h1>Уведомления</h1><p class="sub">Новые релизы, подписчики и сообщения.</p><button class="btn2" onclick="markNotificationsRead()">Отметить всё прочитанным</button><div style="margin-top:16px">'+(data.items||[]).map(n=>'<div class="activity-item" style="'+(!n.read?'border-left:3px solid var(--green);':'')+'"><b>'+esc(n.title)+'</b><p>'+esc(n.body)+'</p><small>'+new Date(n.created*1000).toLocaleString("ru-RU")+'</small></div>').join("")||empty("Пока нет уведомлений","Здесь появятся новые подписчики, сообщения и релизы.")+'</div>';
