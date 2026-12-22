@@ -962,7 +962,7 @@ async function getAppleMusicInstance(){
      const playing=!!music.player?.isPlaying;
      updateDiscordPresence(!playing);updateDiscordActivity(!playing);
      const state=music.player?.playbackState;
-     if(state===window.MusicKit?.PlaybackStates?.ended||state===5){
+     if(state===window.MusicKit?.PlaybackStates?.ended){
       if(repeat)playAppleMusicQueueIndex(appleMusicQueueIndex,true);
       else playNextAppleMusicTrack();
      }
@@ -1042,6 +1042,7 @@ function playNextAppleMusicTrack(){
  const index=shuffle?Math.floor(Math.random()*appleMusicQueue.length):(appleMusicQueueIndex+1)%appleMusicQueue.length;
  playAppleMusicQueueIndex(index,true);
 }
+function playAppleMusicQueueAt(index){return playAppleMusicQueueIndex(index,true)}
 function stopAppleMusicMode(){
  if(appleMusicMode&&appleMusicInstance)Promise.resolve(appleMusicInstance.pause()).catch(()=>{});
  appleMusicMode=false;appleMusicCurrent=null;appleMusicQueue=[];appleMusicQueueIndex=-1;
@@ -1059,7 +1060,7 @@ async function loadHomePopularCharts(){
    if(seen.has(key))continue;seen.add(key);songs.push(song);
   }
   window.spotidyHomePopularSongs=songs;
-  target.innerHTML=songs.length?`<div class="popular-home-grid">${songs.map((song,i)=>`<div class="popular-home-card"><img src="${esc(song.artwork_url||"")}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div class="popular-home-info"><b>${esc(song.title)}</b><small>${esc(song.artist)} · ${esc(song.market_label)}</small><span class="apple-music-label">Apple Music</span></div><button class="popular-listen" onclick="playPopularTrackAt(${i},'home')" title="Слушать в Spotidy" aria-label="Слушать в Spotidy">${svgIcon("play")}</button></div>`).join("")}</div>` : empty("Пока нет популярных песен","Попробуй открыть чарты чуть позже.");
+  target.innerHTML=songs.length?`<div class="popular-home-grid">${songs.map((song,i)=>`<div class="popular-home-card"><img src="${esc(song.artwork_url||"")}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div class="popular-home-info"><b>${esc(song.title)}</b><small>${esc(song.artist)} · ${esc(song.market_label)}</small><span class="apple-music-label">Apple Music</span></div><button class="popular-listen" onclick="playPopularTrackAt(${i},'home')" ${song.music_id?"":"disabled"} title="${song.music_id?"Слушать в Spotidy":"Apple Music ID недоступен"}" aria-label="Слушать в Spotidy">${svgIcon("play")}</button></div>`).join("")}</div>` : empty("Пока нет популярных песен","Попробуй открыть чарты чуть позже.");
  }catch(error){target.innerHTML=empty("Популярные песни пока недоступны",esc(error.message))}
 }
 function sendDiscordPresence(payload){
@@ -1886,7 +1887,7 @@ function previous(){
  qi=(qi-1+queue.length)%queue.length;loadTrack(queue[qi]);
 }
 function toggleShuffle(){shuffle=!shuffle;$("shuffleBtn").classList.toggle("liked",shuffle);if(appleMusicMode&&appleMusicInstance?.player)appleMusicInstance.player.shuffleMode=shuffle?(window.MusicKit?.PlayerShuffleMode?.songs??1):(window.MusicKit?.PlayerShuffleMode?.off??0);toast(shuffle?"Перемешивание включено":"Перемешивание выключено")}
-function toggleRepeat(){repeat=!repeat;$("repeatBtn").classList.toggle("liked",repeat);if(appleMusicMode&&appleMusicInstance?.player)appleMusicInstance.player.repeatMode=repeat?(window.MusicKit?.PlayerRepeatMode?.all??"all"):(window.MusicKit?.PlayerRepeatMode?.none??"none");toast(repeat?"Повтор включён":"Повтор выключен")}
+function toggleRepeat(){repeat=!repeat;$("repeatBtn").classList.toggle("liked",repeat);toast(repeat?"Повтор включён":"Повтор выключен")}
 function seek(v){
  if(isPartyFollower())return toast("В Jam-комнате музыкой управляет владелец.");
  if(appleMusicMode&&appleMusicInstance?.player){
@@ -1923,6 +1924,11 @@ audio.addEventListener("ended",()=>{if(repeat){audio.currentTime=0;audio.play()}
 function showModal(html){$("modal").innerHTML=html;$("modalBg").classList.remove("hidden")}
 function closeModal(){$("modalBg").classList.add("hidden")}
 async function showQueue(){
+ if(appleMusicMode){
+  const items=appleMusicQueue||[];
+  showModal(`<h2>Очередь Apple Music</h2>${items.map((t,i)=>`<div class="queue-item" role="button" tabindex="0" onclick="closeModal();playAppleMusicQueueAt(${i})"><span class="queue-item-title">${esc(t.title)}<small>${esc(t.artist||"Неизвестный исполнитель")} · Apple Music</small></span></div>`).join("")||empty("Очередь пуста","Выбери песню в популярных чартах.")}`);
+  return;
+ }
  let items=await Promise.all(queue.map(id=>get("tracks",id)));
  showModal(`<h2>Очередь воспроизведения</h2>${items.filter(Boolean).map((t,i)=>`<div class="queue-item" role="button" tabindex="0" onclick="qi=${i};loadTrack(${t.id});closeModal()"><span class="queue-item-title">${esc(t.title)}<small>${esc(t.artist||"Неизвестный исполнитель")}</small></span></div>`).join("")||empty("Очередь пуста","Сначала добавь музыку.")}`);
 }
