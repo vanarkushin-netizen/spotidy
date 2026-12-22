@@ -1792,6 +1792,7 @@ function previous(){
 function toggleShuffle(){
  shuffle=!shuffle;
  $("shuffleBtn").classList.toggle("liked",shuffle);
+ $("shuffleBtn").innerHTML=svgIcon(shuffle?"smartShuffle":"shuffle");
  $("shuffleBtn").title=shuffle?"Умное перемешивание включено":"Умное перемешивание";
  $("shuffleBtn").setAttribute("aria-label",$("shuffleBtn").title);
  toast(shuffle?"Умное перемешивание включено":"Перемешивание выключено");
