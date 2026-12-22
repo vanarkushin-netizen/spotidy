@@ -230,50 +230,51 @@ def fetch_apple_popular_chart(market):
     code, label, language = market
     errors = []
     for host in ("rss.marketingtools.apple.com", "rss.applemarketingtools.com"):
-        url = f"https://{host}/api/v2/{code}/music/most-played/200/songs.json"
-        request = urllib.request.Request(
-            url,
-            headers={"User-Agent": "Spotidy/1.0 (+https://spotidy-api.onrender.com)", "Accept": "application/json"},
-        )
-        try:
-            with urllib.request.urlopen(request, timeout=12) as response:
-                payload = json.loads(response.read().decode("utf-8"))
-            results = payload.get("feed", {}).get("results", [])
-            if not isinstance(results, list) or not results:
-                raise ValueError("Apple Music returned an empty chart")
-            songs = []
-            for rank, item in enumerate(results, 1):
-                title = str(item.get("name") or item.get("trackName") or "").strip()
-                artist = str(item.get("artistName") or "").strip()
-                store_url = str(item.get("url") or "").strip()
-                if not title or not artist:
-                    continue
-                if not store_url.startswith("https://music.apple.com/"):
-                    query = urllib.parse.urlencode({"term": f"{title} {artist}"})
-                    store_url = f"https://music.apple.com/{code}/search?{query}"
-                artwork = item.get("artwork") or {}
-                artwork_url = artwork.get("url", "") if isinstance(artwork, dict) else ""
-                if artwork_url:
-                    artwork_url = str(artwork_url).replace("{w}", "160").replace("{h}", "160").replace("{f}", "jpg")
-                    if not artwork_url.startswith("https://"):
-                        artwork_url = ""
-                songs.append({
-                    "id": str(item.get("id") or f"{code}-{rank}"),
-                    "title": title,
-                    "artist": artist,
-                    "album": str(item.get("albumName") or ""),
-                    "store_url": store_url,
-                    "artwork_url": artwork_url,
-                    "rank": rank,
-                    "market": code,
-                    "market_label": label,
-                    "language_group": language,
-                })
-            if songs:
-                return {"code": code, "label": label, "language_group": language, "tracks": songs}
-            raise ValueError("Apple Music chart contained no usable tracks")
-        except Exception as exc:
-            errors.append(str(exc))
+        for limit in (200, 100):
+            url = f"https://{host}/api/v2/{code}/music/most-played/{limit}/songs.json"
+            request = urllib.request.Request(
+                url,
+                headers={"User-Agent": "Spotidy/1.0 (+https://spotidy-api.onrender.com)", "Accept": "application/json"},
+            )
+            try:
+                with urllib.request.urlopen(request, timeout=10) as response:
+                    payload = json.loads(response.read().decode("utf-8"))
+                results = payload.get("feed", {}).get("results", [])
+                if not isinstance(results, list) or not results:
+                    raise ValueError("Apple Music returned an empty chart")
+                songs = []
+                for rank, item in enumerate(results, 1):
+                    title = str(item.get("name") or item.get("trackName") or "").strip()
+                    artist = str(item.get("artistName") or "").strip()
+                    store_url = str(item.get("url") or "").strip()
+                    if not title or not artist:
+                        continue
+                    if not store_url.startswith("https://music.apple.com/"):
+                        query = urllib.parse.urlencode({"term": f"{title} {artist}"})
+                        store_url = f"https://music.apple.com/{code}/search?{query}"
+                    artwork = item.get("artwork") or {}
+                    artwork_url = artwork.get("url", "") if isinstance(artwork, dict) else ""
+                    if artwork_url:
+                        artwork_url = str(artwork_url).replace("{w}", "160").replace("{h}", "160").replace("{f}", "jpg")
+                        if not artwork_url.startswith("https://"):
+                            artwork_url = ""
+                    songs.append({
+                        "id": str(item.get("id") or f"{code}-{rank}"),
+                        "title": title,
+                        "artist": artist,
+                        "album": str(item.get("albumName") or ""),
+                        "store_url": store_url,
+                        "artwork_url": artwork_url,
+                        "rank": rank,
+                        "market": code,
+                        "market_label": label,
+                        "language_group": language,
+                    })
+                if songs:
+                    return {"code": code, "label": label, "language_group": language, "tracks": songs}
+                raise ValueError("Apple Music chart contained no usable tracks")
+            except Exception as exc:
+                errors.append(str(exc))
     raise RuntimeError(f"{label}: " + "; ".join(errors[-2:]))
 
 @app.get("/api/discover/popular")
