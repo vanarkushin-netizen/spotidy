@@ -1334,7 +1334,7 @@ async function syncCloudTracks(){
   const coverUrl=item.cover_url?API_BASE+item.cover_url:null;
   const existing=byCloud.get(item.id);
   if(existing){
-   existing.owner=item.owner_id===user.cloudId?user.id:null;
+   existing.owner=item.owner_id===user.cloudId?user.id:null;existing.ownerCloudId=item.owner_id;
    existing.ownerName=item.owner_name||"Пользователь Spotidy";
    existing.title=item.title;existing.artist=item.artist;existing.album=item.album||"";
    existing.genre=item.genre||"";existing.lyrics=item.lyrics||"";
@@ -1346,7 +1346,7 @@ async function syncCloudTracks(){
    writes.push(put("tracks",existing));
   }else{
    const track={
-    cloudId:item.id,owner:item.owner_id===user.cloudId?user.id:null,
+    cloudId:item.id,owner:item.owner_id===user.cloudId?user.id:null,ownerCloudId:item.owner_id,
     ownerName:item.owner_name||"Пользователь Spotidy",title:item.title,artist:item.artist,
     album:item.album||"",genre:item.genre||"",lyrics:item.lyrics||"",duration:Number(item.duration)||0,
     file:null,remoteAudioUrl:item.audio_url?API_BASE+item.audio_url:null,
@@ -1591,7 +1591,7 @@ function trackHTML(t,i,own=false){
    ? `<span class="offline-action is-saved" title="Файл уже хранится на этом устройстве">${svgIcon("check")}<span>На устройстве</span></span>`
    : `<button class="offline-action" onclick="downloadOffline(${t.id})" title="Скачать трек для офлайн-прослушивания">${svgIcon("download")}<span>Скачать</span></button>`;
  return `<div class="track"><div class="track-index"><span class="track-index-number">${i+1}</span><button class="track-index-play" onclick="event.stopPropagation();playTrack(${t.id})" title="Воспроизвести" aria-label="Воспроизвести">${svgIcon("play")}</button></div><img src="${t.cover?fileURL(t.cover):""}" onerror="this.style.visibility='hidden'">
- <div class="track-info" onclick="playTrack(${t.id})"><b>${esc(t.title)}${offline?` <span class="offline-mark">${svgIcon("download")} ОФЛАЙН</span>`:""}</b><small>${esc(t.artist||"Неизвестный исполнитель")}${t.ownerName?" · "+esc(t.ownerName):""} · <span data-play-count-id="${t.id}">${Number(t.playCount||0).toLocaleString("ru-RU")} прослушиваний</span></small></div>
+ <div class="track-info" onclick="playTrack(${t.id})"><b>${esc(t.title)}${offline?` <span class="offline-mark">${svgIcon("download")} ОФЛАЙН</span>`:""}</b><small>${esc(t.artist||"Неизвестный исполнитель")}${t.ownerName?" · "+(t.ownerCloudId?'<a href="#" onclick="event.preventDefault();event.stopPropagation();go(&quot;artist&quot;,&quot;'+esc(t.ownerCloudId)+'&quot;)">'+esc(t.ownerName)+'</a>':esc(t.ownerName)):""} · <span data-play-count-id="${t.id}">${Number(t.playCount||0).toLocaleString("ru-RU")} прослушиваний</span></small></div>
  <span class="track-time">${fmt(t.duration)}</span><div class="track-actions">
  ${offlineAction}
  <button class="icon ${(user.favorites||[]).includes(t.id)?"liked":""}" data-like-id="${t.id}" onclick="like(${t.id})" title="В избранное">${svgIcon("heart",(user.favorites||[]).includes(t.id))}</button>
@@ -1696,12 +1696,16 @@ async function render(p,arg){
    <div class="section-head"><h2>Сохранённые треки</h2></div><div class="tracks">${saved.map((t,i)=>trackHTML(t,i)).join("")||empty("Пока ничего не сохранено","Нажми стрелку вниз рядом с треком в каталоге.")}</div>
    <div class="section-head"><h2>Доступная музыка</h2></div><div class="tracks">${ts.filter(t=>!isOfflineAvailable(t)).map((t,i)=>trackHTML(t,i)).join("")||empty("Вся музыка уже сохранена","")}</div>`;
  }else if(p==="artists"){
-  let us=(await all("users")).filter(x=>x.artistName);
-  c.innerHTML=`<h1>Исполнители</h1><div class="cards">${us.map(a=>`<div class="card" onclick="go('artist',${a.id})"><div class="cover">${imageHTML(a.avatar)}</div><b>${esc(a.artistName)}</b><small>Исполнитель</small></div>`).join("")||empty("Нет исполнителей","Создай страницу артиста в профиле.")}</div>`;
+  let artists=[];
+  try{artists=await apiRequest("/api/artists")}catch(e){return c.innerHTML=empty("Не удалось загрузить исполнителей",esc(e.message))}
+  c.innerHTML='<div class="page-heading"><div><p class="eyebrow">SPOTIDY ARTISTS</p><h1>Исполнители</h1><p class="sub">Авторы музыки и статистика их прослушиваний.</p></div></div><div class="cards">'+artists.map(a=>'<div class="card" onclick="go(&quot;artist&quot;,&quot;'+esc(a.id)+'&quot;)"><div class="cover">'+imageHTML(a.avatar)+'</div><b>'+esc(a.artist_name||a.username)+'</b><small>'+Number(a.track_count||0)+' треков · '+Number(a.total_plays||0).toLocaleString("ru-RU")+' прослушиваний</small></div>').join("")+(artists.length?'':empty("Пока нет исполнителей","Опубликованные треки и страницы авторов появятся здесь."))+'</div>';
  }else if(p==="artist"){
-  let a=await get("users",arg);if(!a)return c.innerHTML=empty("Не найдено","");
-  let list=ts.filter(t=>t.owner===a.id);
-  c.innerHTML=`<div class="profile-head" style="margin:0 0 25px"><div class="cover" style="width:140px">${imageHTML(a.avatar)}</div><div><p class="sub">ИСПОЛНИТЕЛЬ</p><h1>${esc(a.artistName||a.username)}</h1><p class="sub">${esc(a.artistBio)}</p></div></div><h2>Музыка</h2><div class="tracks">${list.map((t,i)=>trackHTML(t,i)).join("")||empty("Нет треков","")}</div>`;
+  try{
+   const data=await apiRequest("/api/artists/"+encodeURIComponent(String(arg)));
+   const a=data.artist,artistTracks=await localizeCatalogItems(data.tracks||[]);
+   const avatar=imageHTML(a.avatar);
+   c.innerHTML='<div class="profile-head" style="margin:0 0 25px"><div class="cover" style="width:140px;height:140px;border-radius:50%">'+avatar+'</div><div><p class="eyebrow">SPOTIDY ARTIST</p><h1>'+esc(a.artist_name||a.username)+'</h1><p class="sub">'+esc(a.artist_bio||"Автор музыки Spotidy")+'</p></div></div><div class="artist-stats"><div class="artist-stat"><span>Опубликовано треков</span><strong>'+Number(data.track_count||0).toLocaleString("ru-RU")+'</strong></div><div class="artist-stat"><span>Всего прослушиваний</span><strong>'+Number(data.total_plays||0).toLocaleString("ru-RU")+'</strong></div></div><div class="section-head"><div><h2>Музыка автора</h2><p class="sub">Количество прослушиваний указано у каждого трека.</p></div></div><div class="tracks">'+artistTracks.map((t,i)=>trackHTML(t,i)).join("")+(artistTracks.length?'':empty("У автора пока нет опубликованных треков",""))+'</div>';
+  }catch(e){c.innerHTML=empty("Не удалось загрузить профиль автора",esc(e.message))}
  }else if(p==="admin"){
   await renderAdminPanel();
  }else if(p==="albums"){
@@ -1803,14 +1807,14 @@ async function localizeCatalogItems(items){
   const audioUrl=item.audio_url?API_BASE+item.audio_url:null;
   const coverUrl=item.cover_url?API_BASE+item.cover_url:null;
   if(t){
-   t.owner=item.owner_id===user.cloudId?user.id:null;t.ownerName=item.owner_name||"Пользователь Spotidy";
+   t.owner=item.owner_id===user.cloudId?user.id:null;t.ownerCloudId=item.owner_id;t.ownerName=item.owner_name||"Пользователь Spotidy";
    t.title=item.title;t.artist=item.artist;t.album=item.album||"";t.genre=item.genre||"";
    t.lyrics=item.lyrics||"";t.duration=Number(item.duration)||0;t.status=status;
    t.playCount=Number(item.play_count)||0;t.moderationNote=item.moderation_note||"";
    t.remoteAudioUrl=audioUrl;if(!(t.cover instanceof Blob))t.cover=coverUrl;
    await put("tracks",t);
   }else{
-   t={cloudId:item.id,owner:item.owner_id===user.cloudId?user.id:null,ownerName:item.owner_name||"Пользователь Spotidy",
+   t={cloudId:item.id,owner:item.owner_id===user.cloudId?user.id:null,ownerCloudId:item.owner_id,ownerName:item.owner_name||"Пользователь Spotidy",
     title:item.title,artist:item.artist,album:item.album||"",genre:item.genre||"",lyrics:item.lyrics||"",
     duration:Number(item.duration)||0,file:null,remoteAudioUrl:audioUrl,cover:coverUrl,status,
     playCount:Number(item.play_count)||0,moderationNote:item.moderation_note||"",
