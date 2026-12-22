@@ -1509,7 +1509,7 @@ async function render(p,arg){
    loadAutomaticOpenAudio();
  }else if(p==="catalog"){
   let sorted=ts.filter(t=>!t.openverseId).slice().sort((a,b)=>b.created-a.created);
-  c.innerHTML=`<div class="section-head"><div><h1>Общий каталог</h1><p class="sub">Музыка, которую загрузили пользователи Spotidy.</p></div><button class="btn2" onclick="refreshCatalog()">↻ Обновить</button></div><div class="tracks">${sorted.map((t,i)=>trackHTML(t,i,t.owner===user.id)).join("")||empty("Пока нет опубликованных треков","Загрузи свою музыку, чтобы она появилась здесь.")}</div>`;
+  c.innerHTML=`<div class="section-head"><div><h1>Общий каталог</h1><p class="sub">Общая библиотека Spotidy: треки пользователей и MP3 с открытыми лицензиями из внешних архивов.</p></div><button class="btn2" onclick="refreshCatalog()">↻ Обновить</button></div><div class="tracks">${sorted.map((t,i)=>trackHTML(t,i,t.owner===user.id)).join("")||empty("Пока нет опубликованных треков","Загрузи свою музыку, чтобы она появилась здесь.")}</div>`;
  }else if(p==="library"){
   let allCommunity=ts.slice().sort((a,b)=>b.created-a.created);
   let ownTracks=allCommunity.filter(t=>t.owner===user.id);
