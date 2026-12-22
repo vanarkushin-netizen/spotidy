@@ -1985,6 +1985,7 @@ async function adminSetTrackStatus(id,approved){
  try{
   await apiRequest("/api/admin/tracks/"+encodeURIComponent(id),{method:"PUT",body:JSON.stringify({approved,note})});
   toast(approved?"Трек одобрен и опубликован.":"Трек отклонён. Автор увидит причину в медиатеке.");
+  window.spotidyAdminTrackFilter=approved?"approved":"rejected";
   await renderAdminPanel();
  }catch(e){toast("Не удалось сохранить решение: "+e.message)}
 }
