@@ -2538,7 +2538,18 @@ async function markNotificationsRead(){
  catch(e){toast(e.message)}
 }
 function showMediaMenu(){
- showModal('<h2>Медиа Spotidy</h2><button class="btn2" onclick="closeModal();go(&quot;podcasts&quot;)">Подкасты</button><button class="btn2" onclick="closeModal();go(&quot;audiobooks&quot;)">Аудиокниги</button><button class="btn2" onclick="closeModal();go(&quot;videos&quot;)">Музыкальные видео</button>');
+ const admin=user?.role==="admin";
+ showModal('<h2>Медиа Spotidy</h2><button class="btn2" onclick="closeModal();go(&quot;podcasts&quot;)">Подкасты</button><button class="btn2" onclick="closeModal();go(&quot;audiobooks&quot;)">Аудиокниги</button><button class="btn2" onclick="closeModal();go(&quot;videos&quot;)">Музыкальные видео</button>'+(admin?'<button class="btn2" onclick="showMediaReview()">Модерация медиа</button>':''));
+}
+async function showMediaReview(){
+ try{
+  const items=await apiRequest("/api/admin/media");
+  showModal('<h2>Модерация медиа</h2>'+(items.map(x=>'<div class="panel"><b>'+esc(x.title)+'</b><p class="sub">'+esc(x.media_type)+' · '+esc(x.owner_name)+'</p><a href="'+esc(x.media_url)+'" target="_blank" rel="noopener">Открыть материал</a><p>'+esc(x.description||'')+'</p>'+(x.approved?'<span class="pill-tag">Опубликовано</span>':'<button class="btn" onclick="reviewMediaItem(&quot;'+esc(x.id)+'&quot;,true)">Одобрить</button><button class="danger" onclick="reviewMediaItem(&quot;'+esc(x.id)+'&quot;,false)">Отклонить</button>')+'</div>').join('')||empty("Нет публикаций","Пока никто не отправлял медиа.")));
+ }catch(e){toast(e.message)}
+}
+async function reviewMediaItem(id,approved){
+ try{await apiRequest("/api/admin/media/"+encodeURIComponent(id)+"?approved="+approved,{method:"PUT"});toast(approved?"Материал опубликован":"Материал отклонён");showMediaReview()}
+ catch(e){toast(e.message)}
 }
 async function submitMedia(type){
  const title=$("mediaTitle")?.value.trim(),url=$("mediaUrl")?.value.trim();
