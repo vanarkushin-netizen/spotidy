@@ -468,7 +468,7 @@ def discover_open_audio(q: str = "indie pop", page: int = 1, u=Depends(current_u
     return result
 
 @app.get("/api/discover/open-audio/{track_id}/audio")
-def stream_open_audio(track_id: str, range_header: Optional[str] = Header(default=None, alias="Range"), u=Depends(current_user)):
+def stream_open_audio(track_id: str, range_header: Optional[str] = Header(default=None, alias="Range")):
     if not re.fullmatch(r"[A-Za-z0-9_-]{8,100}", track_id):
         raise HTTPException(400, "Некорректный идентификатор аудио.")
     now = time.time()
