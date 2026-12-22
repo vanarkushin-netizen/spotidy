@@ -1369,6 +1369,121 @@ def add_notification(conn, user_id, kind, title, body="", target=""):
         (str(uuid.uuid4()),user_id,kind,title[:160],body[:500],target[:500],int(time.time()))
     )
 
+@app.get("/api/me/artist-verification")
+def my_artist_verification(u=Depends(current_user)):
+    with db_conn() as conn:
+        profile = conn.execute(
+            "SELECT artist_since,artist_name,verified FROM users WHERE id=%s",
+            (u["id"],)
+        ).fetchone()
+        request = conn.execute(
+            """SELECT id,reason,evidence_links,status,created,reviewed,review_note
+               FROM artist_verification_requests WHERE user_id=%s
+               ORDER BY created DESC LIMIT 1""",
+            (u["id"],)
+        ).fetchone()
+    is_artist = bool((profile or {}).get("artist_since") or (profile or {}).get("artist_name"))
+    return {
+        "is_artist":is_artist,
+        "verified":bool((profile or {}).get("verified",False)),
+        "request":dict(request) if request else None
+    }
+
+
+@app.post("/api/artist-verification")
+def submit_artist_verification(body: ArtistVerificationBody, u=Depends(current_user)):
+    reason = body.reason.strip()
+    evidence_links = body.evidence_links.strip()
+    if len(reason) < 10:
+        raise HTTPException(400,"Напиши немного подробнее, почему профиль должен быть подтверждён.")
+    with db_conn() as conn:
+        profile = conn.execute(
+            "SELECT artist_since,artist_name,verified FROM users WHERE id=%s",
+            (u["id"],)
+        ).fetchone()
+        if not profile or not (profile.get("artist_since") or profile.get("artist_name")):
+            raise HTTPException(403,"Сначала загрузи хотя бы один трек — аккаунт автоматически станет профилем исполнителя.")
+        if profile.get("verified"):
+            raise HTTPException(409,"Этот профиль уже подтверждён.")
+        pending = conn.execute(
+            "SELECT id FROM artist_verification_requests WHERE user_id=%s AND status='pending'",
+            (u["id"],)
+        ).fetchone()
+        if pending:
+            raise HTTPException(409,"Заявка уже находится на рассмотрении.")
+        request_id = str(uuid.uuid4())
+        now = int(time.time())
+        conn.execute(
+            """INSERT INTO artist_verification_requests(id,user_id,reason,evidence_links,status,created)
+               VALUES(%s,%s,%s,%s,'pending',%s)""",
+            (request_id,u["id"],reason,evidence_links,now)
+        )
+        add_notification(conn,u["id"],"verification","Заявка на верификацию отправлена",
+            "Владелец Spotidy рассмотрит твою заявку.","")
+    return {"ok":True,"id":request_id,"status":"pending"}
+
+
+@app.get("/api/owner/artist-verifications")
+def owner_artist_verifications(status: str = "pending", u=Depends(current_user)):
+    require_owner(u)
+    status = str(status or "pending").lower()
+    if status not in {"pending","approved","rejected","all"}:
+        raise HTTPException(400,"Неизвестный статус заявки.")
+    with db_conn() as conn:
+        if status == "all":
+            rows = conn.execute(
+                """SELECT r.*,u.username AS account_name,u.artist_name,u.artist_bio,
+                          u.avatar,u.banner,u.verified
+                   FROM artist_verification_requests r
+                   JOIN users u ON u.id=r.user_id
+                   ORDER BY CASE WHEN r.status='pending' THEN 0 ELSE 1 END,r.created DESC
+                   LIMIT 300"""
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """SELECT r.*,u.username AS account_name,u.artist_name,u.artist_bio,
+                          u.avatar,u.banner,u.verified
+                   FROM artist_verification_requests r
+                   JOIN users u ON u.id=r.user_id
+                   WHERE r.status=%s ORDER BY r.created DESC LIMIT 300""",
+                (status,)
+            ).fetchall()
+    return [dict(row) for row in rows]
+
+
+@app.put("/api/owner/artist-verifications/{request_id}")
+def owner_decide_artist_verification(request_id: str, body: ArtistVerificationDecision, u=Depends(current_user)):
+    require_owner(u)
+    now = int(time.time())
+    status = "approved" if body.approved else "rejected"
+    with db_conn() as conn:
+        request = conn.execute(
+            """SELECT r.*,u.artist_name FROM artist_verification_requests r
+               JOIN users u ON u.id=r.user_id WHERE r.id=%s FOR UPDATE OF r""",
+            (request_id,)
+        ).fetchone()
+        if not request:
+            raise HTTPException(404,"Заявка не найдена.")
+        if request["status"] != "pending":
+            raise HTTPException(409,"Эта заявка уже рассмотрена.")
+        conn.execute(
+            """UPDATE artist_verification_requests
+               SET status=%s,reviewed=%s,reviewed_by=%s,review_note=%s WHERE id=%s""",
+            (status,now,u["id"],body.note.strip(),request_id)
+        )
+        conn.execute("UPDATE users SET verified=%s WHERE id=%s",(body.approved,request["user_id"]))
+        add_notification(
+            conn,request["user_id"],"verification",
+            "Профиль исполнителя подтверждён" if body.approved else "Результат проверки профиля",
+            "Владелец Spotidy подтвердил профиль." if body.approved else
+            ("Заявка отклонена. Комментарий: "+body.note.strip() if body.note.strip() else "Заявка на верификацию отклонена."),
+            request["user_id"]
+        )
+        write_admin_log(conn,u,"artist_verification_"+status,"artist",request["user_id"],
+            (request.get("artist_name") or "Исполнитель")+" · "+(body.note.strip() or ""))
+    return {"ok":True,"status":status,"verified":bool(body.approved)}
+
+
 @app.get("/api/follows")
 def list_follows(u=Depends(current_user)):
     with db_conn() as conn:
