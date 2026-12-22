@@ -49,6 +49,7 @@ def init_db():
         "ALTER TABLE tracks ADD COLUMN IF NOT EXISTS review_status TEXT NOT NULL DEFAULT 'approved'",
         "ALTER TABLE tracks ADD COLUMN IF NOT EXISTS moderation_note TEXT NOT NULL DEFAULT ''",
         "ALTER TABLE tracks ADD COLUMN IF NOT EXISTS reviewed BIGINT",
+        "UPDATE tracks SET review_status=CASE WHEN approved THEN 'approved' ELSE 'pending' END WHERE review_status='approved' AND approved=FALSE",
         """CREATE TABLE IF NOT EXISTS playlists (
             id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id), name TEXT NOT NULL,
             description TEXT NOT NULL DEFAULT '', public BOOLEAN NOT NULL DEFAULT TRUE,
