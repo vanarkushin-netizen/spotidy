@@ -1536,6 +1536,7 @@ async function enter(){
  user.favorites=user.favorites||[];
  await purgeExternalAutoTracks();
  $("topName").textContent=user.username;
+ apiRequest("/api/notifications").then(n=>{const el=$("notificationCount");if(el)el.textContent=n.unread?("("+n.unread+")"):""}).catch(()=>{});
  $("topAvatar").innerHTML=user.avatar?('<img src="'+fileURL(user.avatar)+'">'):esc(user.username[0].toUpperCase());
  $("adminNav").classList.toggle("hidden",user.role!=="admin");
  $("adminMobileNav")?.classList.toggle("hidden",user.role!=="admin");
