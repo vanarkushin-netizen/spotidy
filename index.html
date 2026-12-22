@@ -882,6 +882,9 @@ h2{font-size:21px;font-weight:740;letter-spacing:-.4px}
  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
 
+
+.mobile-player-menu{display:none}
+@media(max-width:850px){.mobile-player-menu{display:inline-flex;width:27px;height:27px;min-width:27px;min-height:27px}.mobile-player-menu .svg-ico{width:14px;height:14px}}
 </style>
 </head>
 <body>
@@ -966,6 +969,7 @@ h2{font-size:21px;font-weight:740;letter-spacing:-.4px}
   <div class="now">
    <img id="pCover" alt="">
    <div class="now-info"><b id="pTitle">Выбери трек</b><small id="pArtist">Spotidy</small></div><div class="player-eq" id="playerEq" aria-label="Эквалайзер"><i></i><i></i><i></i><i></i><i></i></div>
+   <button class="icon mobile-player-menu" onclick="showPlayerMenu()" title="Действия плеера" aria-label="Действия плеера">☷</button>
    <button class="icon" id="pLike" onclick="likeCurrent()">♡</button>
   </div>
   <div class="center-player">
@@ -2046,6 +2050,14 @@ audio.addEventListener("timeupdate",()=>{
 audio.addEventListener("play",()=>{updatePlay();schedulePartyPublish(250);updateDiscordPresence(false);updateDiscordActivity(false)});
 audio.addEventListener("pause",()=>{updatePlay();schedulePartyPublish(350);updateDiscordPresence(true);updateDiscordActivity(true)});
 audio.addEventListener("ended",()=>{if(repeat){audio.currentTime=0;audio.play()}else next()});
+function showPlayerMenu(){
+ showModal('<h2>Плеер</h2><div class="feature-grid">'+
+  '<button class="btn2" onclick="showQueue()">'+svgIcon("queue")+' Очередь</button>'+
+  '<button class="btn2" onclick="closeModal();go(\'lyrics\')">'+svgIcon("lyrics")+' Текст песни</button>'+
+  '<button class="btn2" onclick="showSleep()">'+svgIcon("sleep")+' Таймер сна</button>'+
+  '<button class="btn2" onclick="toggleMute()">'+svgIcon("volume")+' Вкл./выкл. звук</button>'+
+  '</div><button class="btn2" onclick="closeModal()">Закрыть</button>');
+}
 function showModal(html){$("modal").innerHTML=html;$("modalBg").classList.remove("hidden")}
 function closeModal(){$("modalBg").classList.add("hidden")}
 async function showQueue(){
