@@ -928,7 +928,8 @@ async function connectDiscordActivity(){
    state:crypto.randomUUID(),prompt:"none",
    scope:["identify","rpc.activities.write"]
   });
-  const response=await fetch(API_BASE+"/api/discord/token",{
+  const tokenEndpoint=(window.location.search.includes("frame_id")||window.location.search.includes("instance_id"))?"/.proxy/api/discord/token":API_BASE+"/api/discord/token";
+  const response=await fetch(tokenEndpoint,{
    method:"POST",headers:{"Content-Type":"application/json"},
    body:JSON.stringify({code})
   });
