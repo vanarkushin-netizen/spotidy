@@ -57,6 +57,30 @@ def init_db():
         )""",
         "ALTER TABLE playlists ADD COLUMN IF NOT EXISTS folder TEXT NOT NULL DEFAULT ''",
         "ALTER TABLE playlists ADD COLUMN IF NOT EXISTS collaborators JSONB NOT NULL DEFAULT '[]'::jsonb",
+        """CREATE TABLE IF NOT EXISTS artist_follows (
+            follower_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            artist_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            created BIGINT NOT NULL, PRIMARY KEY(follower_id,artist_id)
+        )""",
+        """CREATE TABLE IF NOT EXISTS notifications (
+            id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            kind TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '',
+            target TEXT NOT NULL DEFAULT '', created BIGINT NOT NULL, read BOOLEAN NOT NULL DEFAULT FALSE
+        )""",
+        """CREATE TABLE IF NOT EXISTS playback_presence (
+            user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+            track_id TEXT REFERENCES tracks(id) ON DELETE SET NULL,
+            playing BOOLEAN NOT NULL DEFAULT FALSE, position DOUBLE PRECISION NOT NULL DEFAULT 0,
+            updated BIGINT NOT NULL
+        )""",
+        """CREATE TABLE IF NOT EXISTS media_items (
+            id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            media_type TEXT NOT NULL, title TEXT NOT NULL, creator TEXT NOT NULL DEFAULT '',
+            description TEXT NOT NULL DEFAULT '', media_url TEXT NOT NULL, artwork_url TEXT NOT NULL DEFAULT '',
+            created BIGINT NOT NULL, approved BOOLEAN NOT NULL DEFAULT FALSE
+        )""",
+        "CREATE INDEX IF NOT EXISTS notifications_user_created_idx ON notifications(user_id,created DESC)",
+        "CREATE INDEX IF NOT EXISTS media_items_type_created_idx ON media_items(media_type,created DESC)",
         """CREATE TABLE IF NOT EXISTS friendships (
             user_id TEXT NOT NULL REFERENCES users(id), friend_id TEXT NOT NULL REFERENCES users(id),
             created BIGINT NOT NULL, PRIMARY KEY(user_id, friend_id)
@@ -1205,6 +1229,137 @@ def public_track_audio(track_id: str, range_header: Optional[str] = Header(defau
         media_type=x["audio_type"] or "audio/mpeg",
         headers=headers,
     )
+
+class PresenceBody(BaseModel):
+    track_id: Optional[str] = None
+    playing: bool = False
+    position: float = Field(default=0, ge=0, le=86400)
+
+class MediaItemBody(BaseModel):
+    media_type: str = Field(pattern="^(podcast|audiobook|video)$")
+    title: str = Field(min_length=1, max_length=160)
+    creator: str = Field(default="", max_length=120)
+    description: str = Field(default="", max_length=2000)
+    media_url: str = Field(min_length=8, max_length=2000)
+    artwork_url: str = Field(default="", max_length=2000)
+
+def add_notification(conn, user_id, kind, title, body="", target=""):
+    conn.execute(
+        "INSERT INTO notifications(id,user_id,kind,title,body,target,created) VALUES(%s,%s,%s,%s,%s,%s,%s)",
+        (str(uuid.uuid4()),user_id,kind,title[:160],body[:500],target[:500],int(time.time()))
+    )
+
+@app.get("/api/follows")
+def list_follows(u=Depends(current_user)):
+    with db_conn() as conn:
+        rows=conn.execute("""SELECT users.id,users.username,users.artist_name,users.avatar,
+            artist_follows.created FROM artist_follows JOIN users ON users.id=artist_follows.artist_id
+            WHERE artist_follows.follower_id=%s ORDER BY artist_follows.created DESC""",(u["id"],)).fetchall()
+    return [dict(x) for x in rows]
+
+@app.post("/api/follows/{artist_id}")
+def follow_artist(artist_id: str, u=Depends(current_user)):
+    if artist_id==u["id"]: raise HTTPException(400,"Нельзя подписаться на себя")
+    with db_conn() as conn:
+        artist=conn.execute("SELECT id,username,artist_name FROM users WHERE id=%s AND blocked=FALSE",(artist_id,)).fetchone()
+        if not artist: raise HTTPException(404,"Исполнитель не найден")
+        cur=conn.execute("INSERT INTO artist_follows(follower_id,artist_id,created) VALUES(%s,%s,%s) ON CONFLICT DO NOTHING",(u["id"],artist_id,int(time.time())))
+        if cur.rowcount: add_notification(conn,artist_id,"follower","Новый подписчик",u["username"]+" подписался на вас.",u["id"])
+    return {"ok":True,"following":True}
+
+@app.delete("/api/follows/{artist_id}")
+def unfollow_artist(artist_id: str, u=Depends(current_user)):
+    with db_conn() as conn: conn.execute("DELETE FROM artist_follows WHERE follower_id=%s AND artist_id=%s",(u["id"],artist_id))
+    return {"ok":True,"following":False}
+
+@app.get("/api/notifications")
+def get_notifications(u=Depends(current_user)):
+    with db_conn() as conn:
+        rows=conn.execute("SELECT * FROM notifications WHERE user_id=%s ORDER BY created DESC LIMIT 100",(u["id"],)).fetchall()
+        unread=conn.execute("SELECT COUNT(*)::int AS n FROM notifications WHERE user_id=%s AND read=FALSE",(u["id"],)).fetchone()["n"]
+    return {"items":[dict(x) for x in rows],"unread":int(unread)}
+
+@app.post("/api/notifications/read")
+def read_notifications(u=Depends(current_user)):
+    with db_conn() as conn: conn.execute("UPDATE notifications SET read=TRUE WHERE user_id=%s",(u["id"],))
+    return {"ok":True}
+
+@app.put("/api/presence")
+def update_presence(body: PresenceBody, u=Depends(current_user)):
+    track_id=body.track_id
+    with db_conn() as conn:
+        if track_id:
+            valid=conn.execute("SELECT id FROM tracks WHERE id=%s AND approved=TRUE",(track_id,)).fetchone()
+            if not valid: track_id=None
+        conn.execute("""INSERT INTO playback_presence(user_id,track_id,playing,position,updated)
+            VALUES(%s,%s,%s,%s,%s) ON CONFLICT(user_id) DO UPDATE SET
+            track_id=EXCLUDED.track_id,playing=EXCLUDED.playing,position=EXCLUDED.position,updated=EXCLUDED.updated""",
+            (u["id"],track_id,body.playing,body.position,int(time.time())))
+    return {"ok":True}
+
+@app.get("/api/friends/activity")
+def friends_activity(u=Depends(current_user)):
+    with db_conn() as conn:
+        rows=conn.execute("""SELECT users.id,users.username,users.avatar,tracks.id AS track_id,
+            tracks.title,tracks.artist,tracks.cover_data IS NOT NULL AS has_cover,
+            playback_presence.playing,playback_presence.position,playback_presence.updated
+            FROM friendships JOIN users ON users.id=friendships.friend_id
+            LEFT JOIN playback_presence ON playback_presence.user_id=users.id
+            LEFT JOIN tracks ON tracks.id=playback_presence.track_id AND tracks.approved=TRUE
+            WHERE friendships.user_id=%s AND users.blocked=FALSE
+            ORDER BY playback_presence.updated DESC NULLS LAST""",(u["id"],)).fetchall()
+    now=int(time.time())
+    return [{"id":x["id"],"username":x["username"],"avatar":x["avatar"],
+        "track_id":x["track_id"],"title":x["title"],"artist":x["artist"],
+        "playing":bool(x["playing"]) and now-int(x["updated"] or 0)<120,
+        "position":float(x["position"] or 0),"updated":x["updated"]} for x in rows]
+
+@app.get("/api/share/track/{track_id}")
+def share_track(track_id: str):
+    with db_conn() as conn:
+        x=conn.execute("""SELECT tracks.*,users.username AS owner_name FROM tracks
+            JOIN users ON users.id=tracks.owner_id WHERE tracks.id=%s AND tracks.approved=TRUE""",(track_id,)).fetchone()
+    if not x: raise HTTPException(404,"Трек не найден")
+    return {"id":x["id"],"title":x["title"],"artist":x["artist"],"album":x["album"],
+        "owner_name":x["owner_name"],"duration":x["duration"],"play_count":int(x.get("play_count") or 0),
+        "audio_url":"/api/public/tracks/"+x["id"]+"/audio",
+        "cover_url":"/api/public/tracks/"+x["id"]+"/cover" if x["cover_data"] is not None else None}
+
+@app.get("/api/share/playlist/{playlist_id}")
+def share_playlist(playlist_id: str):
+    with db_conn() as conn:
+        p=conn.execute("""SELECT playlists.*,users.username AS owner_name FROM playlists
+            JOIN users ON users.id=playlists.owner_id WHERE playlists.id=%s AND playlists.public=TRUE""",(playlist_id,)).fetchone()
+        if not p: raise HTTPException(404,"Публичный плейлист не найден")
+        ids=list(p["track_ids"] or [])
+        rows=conn.execute("""SELECT tracks.*,users.username AS owner_name FROM tracks
+            JOIN users ON users.id=tracks.owner_id WHERE tracks.id=ANY(%s) AND tracks.approved=TRUE""",(ids,)).fetchall()
+    by_id={x["id"]:x for x in rows}
+    return {"id":p["id"],"name":p["name"],"description":p["description"],"owner_name":p["owner_name"],
+        "tracks":[catalog_track_payload(by_id[x]) for x in ids if x in by_id]}
+
+@app.get("/api/media")
+def list_media(media_type: str = "podcast", u=Depends(current_user)):
+    if media_type not in ("podcast","audiobook","video"): raise HTTPException(400,"Неизвестный тип раздела")
+    with db_conn() as conn:
+        rows=conn.execute("""SELECT media_items.id,media_items.media_type,media_items.title,
+            media_items.creator,media_items.description,media_items.media_url,media_items.artwork_url,
+            media_items.created,users.username AS owner_name FROM media_items JOIN users ON users.id=media_items.owner_id
+            WHERE media_items.media_type=%s AND media_items.approved=TRUE ORDER BY media_items.created DESC LIMIT 200""",(media_type,)).fetchall()
+    return [dict(x) for x in rows]
+
+@app.post("/api/media")
+def submit_media(body: MediaItemBody, u=Depends(current_user)):
+    parsed=urllib.parse.urlparse(body.media_url)
+    if parsed.scheme!="https" or not parsed.netloc: raise HTTPException(400,"Ссылка на медиа должна начинаться с https://")
+    if body.artwork_url and (urllib.parse.urlparse(body.artwork_url).scheme!="https" or not urllib.parse.urlparse(body.artwork_url).netloc):
+        raise HTTPException(400,"Ссылка на обложку должна начинаться с https://")
+    mid=str(uuid.uuid4())
+    with db_conn() as conn:
+        conn.execute("""INSERT INTO media_items(id,owner_id,media_type,title,creator,description,media_url,artwork_url,created,approved)
+            VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,FALSE)""",
+            (mid,u["id"],body.media_type,body.title.strip(),body.creator.strip(),body.description.strip(),body.media_url,body.artwork_url,int(time.time())))
+    return {"ok":True,"id":mid,"status":"pending"}
 
 @app.get("/api/rooms")
 def get_rooms(u=Depends(current_user)):
