@@ -1,4 +1,5 @@
 import os, secrets, hashlib, hmac, base64, json, time, uuid, urllib.parse, urllib.request, urllib.error
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
 from typing import Optional
 from fastapi import FastAPI, HTTPException, Depends, Header, UploadFile, File, Form
@@ -215,6 +216,99 @@ def health():
         return {"ok":True,"service":"spotidy","database":"postgresql"}
     except Exception:
         raise HTTPException(503, "PostgreSQL недоступна")
+
+POPULAR_MARKETS = [
+    ("ru", "Россия", "ru"),
+    ("us", "США", "en"),
+    ("gb", "Великобритания", "en"),
+    ("ca", "Канада", "en"),
+    ("au", "Австралия", "en"),
+]
+_popular_charts_cache = {"saved_at": 0, "payload": None}
+
+def fetch_apple_popular_chart(market):
+    code, label, language = market
+    errors = []
+    for host in ("rss.marketingtools.apple.com", "rss.applemarketingtools.com"):
+        url = f"https://{host}/api/v2/{code}/music/most-played/200/songs.json"
+        request = urllib.request.Request(
+            url,
+            headers={"User-Agent": "Spotidy/1.0 (+https://spotidy-api.onrender.com)", "Accept": "application/json"},
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=12) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            results = payload.get("feed", {}).get("results", [])
+            if not isinstance(results, list) or not results:
+                raise ValueError("Apple Music returned an empty chart")
+            songs = []
+            for rank, item in enumerate(results, 1):
+                title = str(item.get("name") or item.get("trackName") or "").strip()
+                artist = str(item.get("artistName") or "").strip()
+                store_url = str(item.get("url") or "").strip()
+                if not title or not artist:
+                    continue
+                if not store_url.startswith("https://music.apple.com/"):
+                    query = urllib.parse.urlencode({"term": f"{title} {artist}"})
+                    store_url = f"https://music.apple.com/{code}/search?{query}"
+                artwork = item.get("artwork") or {}
+                artwork_url = artwork.get("url", "") if isinstance(artwork, dict) else ""
+                if artwork_url:
+                    artwork_url = str(artwork_url).replace("{w}", "160").replace("{h}", "160").replace("{f}", "jpg")
+                    if not artwork_url.startswith("https://"):
+                        artwork_url = ""
+                songs.append({
+                    "id": str(item.get("id") or f"{code}-{rank}"),
+                    "title": title,
+                    "artist": artist,
+                    "album": str(item.get("albumName") or ""),
+                    "store_url": store_url,
+                    "artwork_url": artwork_url,
+                    "rank": rank,
+                    "market": code,
+                    "market_label": label,
+                    "language_group": language,
+                })
+            if songs:
+                return {"code": code, "label": label, "language_group": language, "tracks": songs}
+            raise ValueError("Apple Music chart contained no usable tracks")
+        except Exception as exc:
+            errors.append(str(exc))
+    raise RuntimeError(f"{label}: " + "; ".join(errors[-2:]))
+
+@app.get("/api/discover/popular")
+def discover_popular_tracks():
+    now = time.time()
+    cached = _popular_charts_cache.get("payload")
+    if cached and now - _popular_charts_cache.get("saved_at", 0) < 1800:
+        return cached
+
+    markets = []
+    failures = []
+    with ThreadPoolExecutor(max_workers=len(POPULAR_MARKETS)) as executor:
+        futures = {executor.submit(fetch_apple_popular_chart, market): market for market in POPULAR_MARKETS}
+        for future in as_completed(futures):
+            try:
+                markets.append(future.result())
+            except Exception as exc:
+                failures.append(str(exc))
+    markets.sort(key=lambda item: POPULAR_MARKETS.index(
+        next(market for market in POPULAR_MARKETS if market[0] == item["code"])
+    ))
+    total = sum(len(item["tracks"]) for item in markets)
+    if total == 0:
+        raise HTTPException(502, "Не удалось загрузить популярные чарты Apple Music. Попробуй обновить страницу позже.")
+    payload = {
+        "provider": "Apple Music",
+        "updated": int(time.time()),
+        "total": total,
+        "markets": markets,
+        "partial": bool(failures),
+        "message": "; ".join(failures)[:500] if failures else "",
+    }
+    _popular_charts_cache["saved_at"] = now
+    _popular_charts_cache["payload"] = payload
+    return payload
 
 @app.post("/api/register")
 def register(body: AuthBody):
