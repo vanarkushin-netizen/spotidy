@@ -832,6 +832,7 @@ let queue=[],qi=0,current=null,shuffle=false,repeat=false,history=[],sleepTimer=
 let backStack=[],forwardStack=[],toastTimer,libraryType="all";
 let currentPageArg=null,viewSequence=0,cloudTracksSyncPromise=null,cloudLibrarySaveTimer=null,searchTimer=null,globalSearchTimer=null,searchRevision=0,trackLoadSequence=0;
 let offlineMode=localStorage.getItem("spotidyOfflineMode")==="1";
+let discordPresenceEnabled=localStorage.getItem("spotidyDiscordPresence")!=="0";
 let partySyncTimer=null,partyPushTimer=null,partyPollBusy=false,partyApplying=false,partyLastState=0,partyLastPush=0;
 const objectURLCache=new WeakMap();
 const $=id=>document.getElementById(id);
@@ -870,6 +871,7 @@ function switchAuth(){
 }
 const API_BASE="https://spotidy-api.onrender.com";
 const TOKEN_KEY="spotidyCloudToken";
+const DISCORD_PRESENCE_URL="http://127.0.0.1:32145";
 async function apiRequest(path,options={}){
  let headers={...(options.headers||{})};
  let token=localStorage.getItem(TOKEN_KEY);
@@ -879,6 +881,52 @@ async function apiRequest(path,options={}){
  let data={};try{data=await response.json()}catch(e){}
  if(!response.ok)throw new Error(data.detail||data.message||("Ошибка сервера "+response.status));
  return data;
+}
+function sendDiscordPresence(payload){
+ return fetch(DISCORD_PRESENCE_URL+"/presence",{
+  method:"POST",mode:"cors",cache:"no-store",credentials:"omit",
+  headers:{"Content-Type":"application/json"},
+  body:JSON.stringify(payload)
+ }).catch(()=>null);
+}
+function updateDiscordPresence(paused=audio.paused){
+ if(!discordPresenceEnabled)return;
+ if(!current)return sendDiscordPresence({clear:true});
+ const position=Math.max(0,Number(audio.currentTime)||0);
+ sendDiscordPresence({
+  title:String(current.title||"Spotidy").slice(0,128),
+  artist:String(current.artist||"").slice(0,96),
+  playing:!paused,paused:!!paused,position,
+  startedAt:Math.floor(Date.now()-position*1000)
+ });
+}
+function clearDiscordPresence(){
+ return sendDiscordPresence({clear:true});
+}
+function setDiscordPresenceEnabled(enabled){
+ discordPresenceEnabled=!!enabled;
+ localStorage.setItem("spotidyDiscordPresence",discordPresenceEnabled?"1":"0");
+ if(discordPresenceEnabled){
+  if(current)updateDiscordPresence(audio.paused);
+  toast("Discord Rich Presence включён.");
+ }else{
+  clearDiscordPresence();
+  toast("Discord Rich Presence выключен.");
+ }
+}
+async function checkDiscordPresenceHelper(){
+ const status=$("discordPresenceStatus");
+ if(status)status.textContent="Проверяем локальный помощник...";
+ try{
+  const response=await fetch(DISCORD_PRESENCE_URL+"/health",{mode:"cors",cache:"no-store",credentials:"omit"});
+  const data=await response.json();
+  if(!response.ok||!data.ok)throw new Error(data.error||"Помощник не ответил");
+  if(status)status.textContent=data.discord_connected
+   ?"Помощник работает, Discord Desktop подключён. Включи любой трек для проверки."
+   :"Помощник запущен, но Discord Desktop не подключён. Открой приложение Discord.";
+ }catch(error){
+  if(status)status.textContent="Помощник не найден. Запусти discord_presence.py на этом компьютере и проверь, что Discord Desktop открыт.";
+ }
 }
 async function apiFile(path){
  let token=localStorage.getItem(TOKEN_KEY);
@@ -1088,7 +1136,7 @@ async function refreshUser(strict=true){
 }
 async function logout(){
  stopPartySync();
- localStorage.removeItem("spotidySession");localStorage.removeItem(TOKEN_KEY);audio.pause();current=null;user=null;
+ localStorage.removeItem("spotidySession");localStorage.removeItem(TOKEN_KEY);audio.pause();current=null;clearDiscordPresence();user=null;
  $("app").classList.add("hidden");$("auth").classList.remove("hidden");
 }
 async function init(){
@@ -1283,6 +1331,7 @@ async function render(p,arg){
    <button class="btn2" onclick="go('history')">Открыть историю прослушивания</button>`;
  }else if(p==="settings"){
   c.innerHTML=`<h1>Настройки</h1><div class="panel"><h2>Воспроизведение</h2><div class="field"><label>Скорость воспроизведения</label><select onchange="audio.playbackRate=Number(this.value)"><option value="0.5">0.5x</option><option value="0.75">0.75x</option><option value="1" selected>1x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="2">2x</option></select></div><button class="btn2" onclick="toggleMute()">Включить / выключить звук</button></div>
+   <div class="panel"><h2>Discord Rich Presence</h2><p class="sub">Показывай в своём профиле Discord трек и исполнителя, которые сейчас звучат в Spotidy.</p><p class="sub" id="discordPresenceStatus">Проверка подключения ещё не запускалась.</p><label style="display:flex;align-items:center;gap:10px;margin:12px 0;color:#ddd"><input type="checkbox" ${discordPresenceEnabled?"checked":""} onchange="setDiscordPresenceEnabled(this.checked)"> Показывать текущий трек в Discord</label><button class="btn2" onclick="checkDiscordPresenceHelper()">Проверить подключение</button><p class="sub">Нужны приложение Discord для компьютера и запущенный файл discord_presence.py. Инструкция находится в DISCORD_PRESENCE_SETUP.md.</p></div>
    <div class="panel"><h2>Офлайн-режим</h2><p class="sub">Сохраняй аудиофайлы в разделе «Офлайн» и включай режим без сети.</p><button class="btn2" onclick="toggleOfflineMode()">${offlineMode?"Выключить офлайн-режим":"Включить офлайн-режим"}</button><button class="btn2" onclick="go('offline')">Управление загрузками</button></div>
    <div class="panel"><h2>Данные</h2><p class="sub">Музыка, обложки, аккаунты и плейлисты хранятся в этом браузере. Экспорт сохранит резервную копию библиотеки.</p><button class="btn" onclick="exportData()">Экспорт библиотеки</button><label class="file">Импорт библиотеки<input type="file" accept="application/json" onchange="importData(this.files[0])"></label></div>
    <div class="panel"><h2>О приложении</h2><p class="sub">Spotidy Local v4 · Локальный музыкальный сервис.</p></div>`;
@@ -1564,8 +1613,8 @@ audio.addEventListener("timeupdate",()=>{
  $("elapsed").textContent=fmt(audio.currentTime);$("duration").textContent=fmt(audio.duration);
  if(!partyApplying)publishPartyState();
 });
-audio.addEventListener("play",()=>{updatePlay();schedulePartyPublish(250)});
-audio.addEventListener("pause",()=>{updatePlay();schedulePartyPublish(350)});
+audio.addEventListener("play",()=>{updatePlay();schedulePartyPublish(250);updateDiscordPresence(false)});
+audio.addEventListener("pause",()=>{updatePlay();schedulePartyPublish(350);updateDiscordPresence(true)});
 audio.addEventListener("ended",()=>{if(repeat){audio.currentTime=0;audio.play()}else next()});
 function showModal(html){$("modal").innerHTML=html;$("modalBg").classList.remove("hidden")}
 function closeModal(){$("modalBg").classList.add("hidden")}
@@ -1852,6 +1901,7 @@ function karaokeStep(n){let lines=document.querySelectorAll(".karaoke-line");win
 function karaokeToggle(){if(window.karaokeTimer){clearInterval(window.karaokeTimer);window.karaokeTimer=null;return}window.karaokeTimer=setInterval(()=>{let lines=document.querySelectorAll(".karaoke-line");if(!lines.length){clearInterval(window.karaokeTimer);return}if(window.karaokeIndex>=lines.length-1){clearInterval(window.karaokeTimer);window.karaokeTimer=null;return}karaokeStep(1)},Math.max(1800,(current?.duration||120)*1000/Math.max(1,document.querySelectorAll(".karaoke-line").length)))}
 
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("./sw.js").catch(()=>{});
+window.addEventListener("pagehide",clearDiscordPresence);
 applyIcons();
 init();
 </script>
