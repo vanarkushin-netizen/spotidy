@@ -363,7 +363,7 @@ def discover_popular_tracks():
     return payload
 
 
-OPEN_AUDIO_ALLOWED_LICENSES = {"by", "by-sa", "by-nc", "by-nc-sa", "by-nd", "by-nc-nd", "cc0", "pdm"}
+OPEN_AUDIO_ALLOWED_LICENSES = {"by", "by-sa", "cc0", "pdm"}
 _open_audio_cache = {}
 _open_audio_detail_cache = {}
 
@@ -466,6 +466,76 @@ def discover_open_audio(q: str = "indie pop", page: int = 1, u=Depends(current_u
     }
     _open_audio_cache[cache_key] = (now, result)
     return result
+
+
+_AUTO_OPEN_AUDIO_QUERIES = (
+    "music",
+    "indie pop",
+    "rock music",
+    "electronic music",
+    "Russian music",
+)
+_auto_open_audio_cache = {"saved_at": 0, "payload": None}
+
+def _fetch_auto_open_audio_query(query):
+    params = urllib.parse.urlencode({
+        "q": query,
+        "page": 1,
+        "page_size": 12,
+        "extension": "mp3",
+        "category": "music",
+        "license": "by,by-sa,cc0,pdm",
+    })
+    payload = _openverse_json("https://api.openverse.org/v1/audio/?" + params)
+    return payload.get("results", []) if isinstance(payload, dict) else []
+
+@app.get("/api/discover/open-audio/automatic")
+def discover_automatic_open_audio(u=Depends(current_user)):
+    # A cached, modest-size feed is fetched through the official API, not by scraping sites.
+    now = time.time()
+    cached = _auto_open_audio_cache.get("payload")
+    if cached and now - _auto_open_audio_cache.get("saved_at", 0) < 1800:
+        return cached
+
+    found = []
+    failures = []
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        futures = {
+            executor.submit(_fetch_auto_open_audio_query, query): query
+            for query in _AUTO_OPEN_AUDIO_QUERIES
+        }
+        for future in as_completed(futures):
+            try:
+                found.extend(future.result())
+            except Exception as exc:
+                failures.append(str(exc))
+
+    results = []
+    seen = set()
+    for raw_item in found:
+        item = _normalise_open_audio(raw_item)
+        if not item or not item["id"] or item["id"] in seen:
+            continue
+        seen.add(item["id"])
+        results.append(item)
+        _open_audio_detail_cache[item["id"]] = (now, item)
+
+    # Keep one reasonable page for the home feed; do not bulk-download the upstream catalog.
+    results = results[:40]
+    if not results:
+        raise HTTPException(502, "Не удалось автоматически собрать MP3. Попробуй обновить главную позже.")
+
+    payload = {
+        "provider": "Openverse",
+        "updated": int(now),
+        "total": len(results),
+        "results": results,
+        "partial": bool(failures),
+        "message": "; ".join(failures)[:400] if failures else "",
+    }
+    _auto_open_audio_cache["saved_at"] = now
+    _auto_open_audio_cache["payload"] = payload
+    return payload
 
 @app.get("/api/discover/open-audio/{track_id}/audio")
 def stream_open_audio(track_id: str, range_header: Optional[str] = Header(default=None, alias="Range")):
