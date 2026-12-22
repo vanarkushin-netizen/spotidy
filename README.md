@@ -21,6 +21,11 @@ The application ID is already configured as `1584821016398405654`. The backend e
 
 Spotidy — твой музыкальный сервис с общим каталогом, плейлистами, Jam-комнатами, Blend и офлайн-загрузками.
 
+## Popular charts
+
+The **Популярное 400+** page loads current Apple Music charts for Russia, the United States, the United Kingdom, Canada, and Australia through `GET /api/discover/popular`. It displays chart metadata and artwork with links to the official Apple Music pages. Spotidy does not host, download, or cache those commercial recordings; users open the track on Apple Music.
+
+
 ## Discord Rich Presence
 
 В интеграции уже прописан Discord Application ID `1584821016398405654`. Вручную вводить его не нужно.
