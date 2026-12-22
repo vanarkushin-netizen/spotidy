@@ -45,6 +45,26 @@ def init_db():
             audio_data BYTEA NOT NULL, audio_type TEXT NOT NULL, cover_data BYTEA, cover_type TEXT,
             created BIGINT NOT NULL, approved BOOLEAN NOT NULL DEFAULT TRUE
         )""",
+        """CREATE TABLE IF NOT EXISTS external_tracks (
+            id TEXT PRIMARY KEY,
+            provider TEXT NOT NULL,
+            source_id TEXT NOT NULL,
+            file_name TEXT NOT NULL,
+            title TEXT NOT NULL,
+            artist TEXT NOT NULL DEFAULT '',
+            album TEXT NOT NULL DEFAULT '',
+            genre TEXT NOT NULL DEFAULT '',
+            duration DOUBLE PRECISION NOT NULL DEFAULT 0,
+            audio_url TEXT NOT NULL,
+            cover_url TEXT,
+            source_url TEXT NOT NULL,
+            license TEXT NOT NULL,
+            license_url TEXT NOT NULL,
+            attribution TEXT NOT NULL DEFAULT '',
+            created BIGINT NOT NULL,
+            UNIQUE(provider, source_id, file_name)
+        )""",
+        "CREATE INDEX IF NOT EXISTS external_tracks_created_idx ON external_tracks(created DESC)",
         """CREATE TABLE IF NOT EXISTS playlists (
             id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id), name TEXT NOT NULL,
             description TEXT NOT NULL DEFAULT '', public BOOLEAN NOT NULL DEFAULT TRUE,
@@ -363,11 +383,40 @@ def discover_popular_tracks():
     return payload
 
 
-OPEN_AUDIO_ALLOWED_LICENSES = {"by", "by-sa", "cc0", "pdm"}
-_open_audio_cache = {}
-_open_audio_detail_cache = {}
 
-def _openverse_json(url):
+# Shared MP3 catalogue from Internet Archive public APIs.
+# Accept only CC BY, CC BY-SA, CC0 and Public Domain Mark licences.
+IA_ALLOWED_LICENSE_PATHS = (
+    "/licenses/by/",
+    "/licenses/by-sa/",
+    "/publicdomain/zero/",
+    "/publicdomain/mark/",
+)
+_ia_catalog_state = {"last_attempt": 0, "last_success": 0}
+_ia_catalog_lock = __import__("threading").Lock()
+
+def _ia_first(value, default=""):
+    if isinstance(value, list):
+        value = value[0] if value else default
+    if isinstance(value, dict):
+        return default
+    return str(value if value is not None else default).strip()
+
+def _ia_license(url):
+    value = str(url or "").strip()
+    try:
+        parsed = urllib.parse.urlparse(value)
+        host = (parsed.hostname or "").lower()
+        path = (parsed.path or "").lower()
+        if host not in {"creativecommons.org", "www.creativecommons.org"}:
+            return ""
+        if any(path.startswith(prefix) for prefix in IA_ALLOWED_LICENSE_PATHS):
+            return value
+    except Exception:
+        return ""
+    return ""
+
+def _ia_json(url):
     request = urllib.request.Request(
         url,
         headers={
@@ -375,224 +424,194 @@ def _openverse_json(url):
             "Accept": "application/json",
         },
     )
-    with urllib.request.urlopen(request, timeout=15) as response:
+    with urllib.request.urlopen(request, timeout=18) as response:
         return json.loads(response.read().decode("utf-8"))
 
-def _normalise_open_audio(item):
-    if not isinstance(item, dict):
-        return None
-    license_code = str(item.get("license") or "").strip().lower()
-    if license_code not in OPEN_AUDIO_ALLOWED_LICENSES:
-        return None
-    provider = str(item.get("provider") or item.get("source") or "Openverse").strip()
-    provider_key = re.sub(r"[^a-z0-9]", "", provider.lower())
-    # FMA and Jamendo have extra hosting/API restrictions; avoid directly re-hosting their files.
-    if provider_key in {"fma", "freemusicarchive", "jamendo"} or "freemusicarchive" in provider_key:
-        return None
-    filetype = str(item.get("filetype") or "").strip().lower()
-    audio_url = str(item.get("url") or "").strip()
-    if filetype not in {"mp3", "mpeg", "audio/mpeg"} or not audio_url.startswith("https://"):
-        return None
-    source_url = str(item.get("foreign_landing_url") or "").strip()
-    license_url = str(item.get("license_url") or "").strip()
-    thumbnail = str(item.get("thumbnail") or "").strip()
-    if not source_url.startswith("https://"):
-        source_url = ""
-    if not license_url.startswith(("https://", "http://")):
-        license_url = ""
-    if not thumbnail.startswith("https://"):
-        thumbnail = ""
-    try:
-        duration = max(0, float(item.get("duration") or 0) / 1000.0)
-    except (TypeError, ValueError):
-        duration = 0
-    return {
-        "id": str(item.get("id") or item.get("identifier") or ""),
-        "title": str(item.get("title") or "Без названия")[:240],
-        "creator": str(item.get("creator") or "Неизвестный автор")[:240],
+def _ia_search_docs(query, rows=60):
+    params = [
+        ("q", query),
+        ("fl[]", "identifier"),
+        ("fl[]", "title"),
+        ("fl[]", "creator"),
+        ("fl[]", "licenseurl"),
+        ("fl[]", "subject"),
+        ("rows", str(rows)),
+        ("page", "1"),
+        ("output", "json"),
+        ("sort[]", "downloads desc"),
+    ]
+    url = "https://archive.org/advancedsearch.php?" + urllib.parse.urlencode(params)
+    payload = _ia_json(url)
+    return payload.get("response", {}).get("docs", []) if isinstance(payload, dict) else []
+
+def _ia_item_tracks(doc):
+    identifier = _ia_first(doc.get("identifier"))
+    if not identifier or not re.fullmatch(r"[A-Za-z0-9._-]{3,160}", identifier):
+        return []
+
+    payload = _ia_json("https://archive.org/metadata/" + urllib.parse.quote(identifier, safe=""))
+    meta = payload.get("metadata") or {}
+    if not isinstance(meta, dict) or str(meta.get("mediatype") or "").lower() != "audio":
+        return []
+
+    license_url = _ia_license(meta.get("licenseurl") or doc.get("licenseurl"))
+    if not license_url:
+        return []
+
+    title = _ia_first(meta.get("title") or doc.get("title"), identifier)[:240]
+    artist = _ia_first(meta.get("creator") or doc.get("creator"), "Неизвестный автор")[:240]
+    subject = meta.get("subject") or doc.get("subject") or []
+    if isinstance(subject, str):
+        subject_text = subject.replace(";", " ")
+    elif isinstance(subject, list):
+        subject_text = " ".join(str(x) for x in subject)
+    else:
+        subject_text = ""
+
+    keywords = (
+        "music", "song", "rock", "pop", "electronic", "jazz", "folk",
+        "classical", "instrument", "soundtrack", "hip-hop", "ambient"
+    )
+    collection = meta.get("collection") or []
+    collection_text = " ".join(collection if isinstance(collection, list) else [str(collection)]).lower()
+    title_text = (title + " " + artist).lower()
+    if not any(term in subject_text.lower() for term in keywords):
+        if not any(term in collection_text or term in title_text for term in keywords):
+            return []
+
+    mp3_files = []
+    for file_info in payload.get("files") or []:
+        if not isinstance(file_info, dict):
+            continue
+        file_name = str(file_info.get("name") or "")
+        if not file_name.lower().endswith(".mp3") or file_name.startswith("__"):
+            continue
+        format_name = str(file_info.get("format") or "").lower()
+        if format_name and "mp3" not in format_name:
+            continue
+        try:
+            duration = float(file_info.get("length") or 0)
+        except (TypeError, ValueError):
+            duration = 0
+        if duration < 12 or duration > 1200:
+            continue
+        try:
+            size = int(file_info.get("size") or 0)
+        except (TypeError, ValueError):
+            size = 0
+        mp3_files.append((duration, size, file_name, format_name))
+
+    if not mp3_files:
+        return []
+    # One MP3 rendition per Archive item prevents duplicate bitrates appearing as separate tracks.
+    mp3_files.sort(key=lambda item: (("vbr" in item[3]) or ("128" in item[3]), item[1]), reverse=True)
+    duration, _, file_name, _ = mp3_files[0]
+    audio_url = (
+        "https://archive.org/download/"
+        + urllib.parse.quote(identifier, safe="")
+        + "/"
+        + urllib.parse.quote(file_name, safe="/")
+    )
+    source_url = "https://archive.org/details/" + urllib.parse.quote(identifier, safe="")
+    cover_url = "https://archive.org/services/img/" + urllib.parse.quote(identifier, safe="")
+    license_parts = license_url.rstrip("/").split("/")
+    license_name = license_parts[-2] if len(license_parts) > 1 else "Creative Commons"
+    safe_id = "ia_" + hashlib.sha1((identifier + "\\n" + file_name).encode("utf-8")).hexdigest()[:24]
+    track_title = title
+    if len(mp3_files) > 1:
+        file_title = Path(file_name).stem
+        cleaned = re.sub(r"^\\d+[\\s._-]+", "", file_title).replace("_", " ").strip()
+        if 2 <= len(cleaned) <= 120 and cleaned.lower() not in {identifier.lower(), title.lower()}:
+            track_title = cleaned
+    attribution = f"{track_title} — {artist}. {source_url}. License: {license_url}"
+    return [{
+        "id": safe_id,
+        "provider": "Internet Archive",
+        "source_id": identifier,
+        "file_name": file_name,
+        "title": track_title[:240],
+        "artist": artist,
+        "album": _ia_first(meta.get("album"), title)[:240],
+        "genre": subject_text[:300],
         "duration": round(duration, 2),
         "audio_url": audio_url,
-        "thumbnail": thumbnail,
-        "provider": provider[:100],
+        "cover_url": cover_url,
         "source_url": source_url,
-        "license": license_code,
-        "license_version": str(item.get("license_version") or "")[:20],
+        "license": license_name,
         "license_url": license_url,
-        "genres": item.get("genres") if isinstance(item.get("genres"), list) else [],
-        "attribution": str(item.get("attribution") or "")[:1000],
-    }
+        "attribution": attribution[:1000],
+        "created": int(time.time()),
+    }]
 
-@app.get("/api/discover/open-audio")
-def discover_open_audio(q: str = "indie pop", page: int = 1, u=Depends(current_user)):
-    query = " ".join(str(q or "").split())[:100] or "indie pop"
-    page = max(1, min(int(page or 1), 100))
-    cache_key = (query.casefold(), page)
+def sync_archive_catalog(force=False):
     now = time.time()
-    cached = _open_audio_cache.get(cache_key)
-    if cached and now - cached[0] < 600:
-        return cached[1]
-
-    params = urllib.parse.urlencode({
-        "q": query,
-        "page": page,
-        "page_size": 20,
-        "extension": "mp3",
-        "category": "music",
-    })
+    if not force and now - _ia_catalog_state["last_attempt"] < 6 * 60 * 60:
+        return
+    if not _ia_catalog_lock.acquire(blocking=False):
+        return
     try:
-        payload = _openverse_json("https://api.openverse.org/v1/audio/?" + params)
-    except urllib.error.HTTPError as exc:
-        if exc.code == 429:
-            raise HTTPException(503, "Openverse временно ограничил частоту поиска. Попробуй немного позже.") from exc
-        raise HTTPException(502, f"Источник аудио вернул ошибку HTTP {exc.code}.") from exc
-    except Exception as exc:
-        raise HTTPException(502, "Не удалось связаться с каталогом открытой музыки.") from exc
+        now = time.time()
+        if not force and now - _ia_catalog_state["last_attempt"] < 6 * 60 * 60:
+            return
+        _ia_catalog_state["last_attempt"] = now
 
-    results = []
-    for raw_item in payload.get("results", []) if isinstance(payload, dict) else []:
-        item = _normalise_open_audio(raw_item)
-        if not item or not item["id"]:
-            continue
-        results.append(item)
-        _open_audio_detail_cache[item["id"]] = (now, item)
-    page_count = int(payload.get("page_count") or 0) if isinstance(payload, dict) else 0
-    result = {
-        "query": query,
-        "page": page,
-        "page_count": page_count,
-        "has_more": page < page_count,
-        "count": len(results),
-        "results": results,
-    }
-    _open_audio_cache[cache_key] = (now, result)
-    return result
-
-
-_AUTO_OPEN_AUDIO_QUERIES = (
-    "music",
-    "indie pop",
-    "rock music",
-    "electronic music",
-    "Russian music",
-)
-_auto_open_audio_cache = {"saved_at": 0, "payload": None}
-
-def _fetch_auto_open_audio_query(query):
-    params = urllib.parse.urlencode({
-        "q": query,
-        "page": 1,
-        "page_size": 12,
-        "extension": "mp3",
-        "category": "music",
-        "license": "by,by-sa,cc0,pdm",
-    })
-    payload = _openverse_json("https://api.openverse.org/v1/audio/?" + params)
-    return payload.get("results", []) if isinstance(payload, dict) else []
-
-@app.get("/api/discover/open-audio/automatic")
-def discover_automatic_open_audio(u=Depends(current_user)):
-    # A cached, modest-size feed is fetched through the official API, not by scraping sites.
-    now = time.time()
-    cached = _auto_open_audio_cache.get("payload")
-    if cached and now - _auto_open_audio_cache.get("saved_at", 0) < 1800:
-        return cached
-
-    found = []
-    failures = []
-    with ThreadPoolExecutor(max_workers=4) as executor:
-        futures = {
-            executor.submit(_fetch_auto_open_audio_query, query): query
-            for query in _AUTO_OPEN_AUDIO_QUERIES
-        }
-        for future in as_completed(futures):
+        queries = (
+            "mediatype:audio AND subject:music AND licenseurl:http*creativecommons.org*",
+            "mediatype:audio AND licenseurl:http*creativecommons.org*",
+        )
+        docs = []
+        seen = set()
+        for query in queries:
             try:
-                found.extend(future.result())
-            except Exception as exc:
-                failures.append(str(exc))
-
-    results = []
-    seen = set()
-    for raw_item in found:
-        item = _normalise_open_audio(raw_item)
-        if not item or not item["id"] or item["id"] in seen:
-            continue
-        seen.add(item["id"])
-        results.append(item)
-        _open_audio_detail_cache[item["id"]] = (now, item)
-
-    # Keep one reasonable page for the home feed; do not bulk-download the upstream catalog.
-    results = results[:40]
-    if not results:
-        raise HTTPException(502, "Не удалось автоматически собрать MP3. Попробуй обновить главную позже.")
-
-    payload = {
-        "provider": "Openverse",
-        "updated": int(now),
-        "total": len(results),
-        "results": results,
-        "partial": bool(failures),
-        "message": "; ".join(failures)[:400] if failures else "",
-    }
-    _auto_open_audio_cache["saved_at"] = now
-    _auto_open_audio_cache["payload"] = payload
-    return payload
-
-@app.get("/api/discover/open-audio/{track_id}/audio")
-def stream_open_audio(track_id: str, range_header: Optional[str] = Header(default=None, alias="Range")):
-    if not re.fullmatch(r"[A-Za-z0-9_-]{8,100}", track_id):
-        raise HTTPException(400, "Некорректный идентификатор аудио.")
-    now = time.time()
-    cached = _open_audio_detail_cache.get(track_id)
-    item = cached[1] if cached and now - cached[0] < 86400 else None
-    if not item:
-        try:
-            raw_item = _openverse_json("https://api.openverse.org/v1/audio/" + urllib.parse.quote(track_id, safe="") + "/")
-        except Exception as exc:
-            raise HTTPException(502, "Не удалось получить аудиофайл из каталога.") from exc
-        item = _normalise_open_audio(raw_item)
-        if not item or item["id"] != track_id:
-            raise HTTPException(404, "Этот MP3 недоступен или его лицензия не поддерживается.")
-        _open_audio_detail_cache[track_id] = (now, item)
-
-    upstream_request = urllib.request.Request(
-        item["audio_url"],
-        headers={
-            "User-Agent": "Spotidy/1.0 (+https://spotidy-api.onrender.com)",
-            **({"Range": range_header} if range_header else {}),
-        },
-    )
-    try:
-        upstream = urllib.request.urlopen(upstream_request, timeout=30)
-    except urllib.error.HTTPError as exc:
-        raise HTTPException(exc.code if 400 <= exc.code < 500 else 502, "Исходный MP3 сейчас недоступен.") from exc
-    except Exception as exc:
-        raise HTTPException(502, "Не удалось открыть исходный MP3.") from exc
-
-    response_headers = {"Accept-Ranges": upstream.headers.get("Accept-Ranges", "bytes")}
-    for header_name in ("Content-Length", "Content-Range", "Last-Modified", "ETag"):
-        header_value = upstream.headers.get(header_name)
-        if header_value:
-            response_headers[header_name] = header_value
-    response_headers["Cache-Control"] = "private, max-age=900"
-    media_type = upstream.headers.get_content_type() or "audio/mpeg"
-    status_code = getattr(upstream, "status", 200)
-
-    def stream_chunks():
-        try:
-            while True:
-                chunk = upstream.read(64 * 1024)
-                if not chunk:
+                for doc in _ia_search_docs(query, rows=60):
+                    identifier = _ia_first(doc.get("identifier"))
+                    if identifier and identifier not in seen:
+                        seen.add(identifier)
+                        docs.append(doc)
+                if len(docs) >= 30:
                     break
-                yield chunk
-        finally:
-            upstream.close()
+            except Exception as exc:
+                print("Internet Archive search warning:", str(exc)[:240])
 
-    return StreamingResponse(
-        stream_chunks(),
-        status_code=status_code,
-        media_type=media_type if media_type.startswith("audio/") else "audio/mpeg",
-        headers=response_headers,
-    )
+        found = []
+        with ThreadPoolExecutor(max_workers=8) as executor:
+            futures = [executor.submit(_ia_item_tracks, doc) for doc in docs[:60]]
+            for future in as_completed(futures):
+                try:
+                    found.extend(future.result())
+                except Exception as exc:
+                    print("Internet Archive metadata warning:", str(exc)[:200])
+
+        found = found[:100]
+        if found:
+            with db_conn() as conn:
+                for item in found:
+                    conn.execute(
+                        """INSERT INTO external_tracks
+                           (id,provider,source_id,file_name,title,artist,album,genre,duration,audio_url,
+                            cover_url,source_url,license,license_url,attribution,created)
+                           VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                           ON CONFLICT(id) DO UPDATE SET
+                             title=EXCLUDED.title,artist=EXCLUDED.artist,album=EXCLUDED.album,
+                             genre=EXCLUDED.genre,duration=EXCLUDED.duration,audio_url=EXCLUDED.audio_url,
+                             cover_url=EXCLUDED.cover_url,source_url=EXCLUDED.source_url,
+                             license=EXCLUDED.license,license_url=EXCLUDED.license_url,
+                             attribution=EXCLUDED.attribution""",
+                        (
+                            item["id"], item["provider"], item["source_id"], item["file_name"],
+                            item["title"], item["artist"], item["album"], item["genre"],
+                            item["duration"], item["audio_url"], item["cover_url"], item["source_url"],
+                            item["license"], item["license_url"], item["attribution"], item["created"],
+                        )
+                    )
+            _ia_catalog_state["last_success"] = time.time()
+            print(f"Internet Archive catalog synced: {len(found)} MP3 tracks")
+        else:
+            print("Internet Archive catalog sync returned no verified MP3 tracks")
+    except Exception as exc:
+        print("Internet Archive catalog sync failed:", str(exc)[:400])
+    finally:
+        _ia_catalog_lock.release()
 
 
 @app.post("/api/register")
@@ -998,10 +1017,41 @@ def delete_track(track_id: str, u=Depends(current_user)):
 
 @app.get("/api/tracks")
 def list_tracks(u=Depends(current_user)):
+    # The shared public catalogue is refreshed no more than once every six hours.
+    sync_archive_catalog()
     with db_conn() as conn:
         rows = conn.execute("""SELECT t.*, u.username AS owner_name FROM tracks t JOIN users u ON u.id=t.owner_id
             WHERE t.approved=TRUE ORDER BY t.created DESC""").fetchall()
-    return [{"id":x["id"],"owner_id":x["owner_id"],"owner_name":x["owner_name"],"title":x["title"],"artist":x["artist"],"album":x["album"],"genre":x["genre"],"lyrics":x["lyrics"],"duration":x["duration"],"audio_url":"/api/tracks/"+x["id"]+"/audio","cover_url":"/api/tracks/"+x["id"]+"/cover" if x["cover_data"] is not None else None,"created":x["created"]} for x in rows]
+        external_rows = conn.execute(
+            """SELECT * FROM external_tracks ORDER BY created DESC LIMIT 500"""
+        ).fetchall()
+
+    result = [
+        {
+            "id":x["id"],"owner_id":x["owner_id"],"owner_name":x["owner_name"],
+            "title":x["title"],"artist":x["artist"],"album":x["album"],"genre":x["genre"],
+            "lyrics":x["lyrics"],"duration":x["duration"],
+            "audio_url":"/api/tracks/"+x["id"]+"/audio",
+            "cover_url":"/api/tracks/"+x["id"]+"/cover" if x["cover_data"] is not None else None,
+            "created":x["created"]
+        }
+        for x in rows
+    ]
+    result.extend([
+        {
+            "id":x["id"],"owner_id":None,"owner_name":x["provider"],
+            "title":x["title"],"artist":x["artist"],"album":x["album"],"genre":x["genre"],
+            "lyrics":"","duration":x["duration"],
+            "audio_url":"/api/public/external-tracks/"+x["id"]+"/audio",
+            "cover_url":x["cover_url"],"created":x["created"],
+            "external_provider":x["provider"],"source_url":x["source_url"],
+            "license":x["license"],"license_url":x["license_url"],
+            "attribution":x["attribution"]
+        }
+        for x in external_rows
+    ])
+    result.sort(key=lambda item: int(item.get("created") or 0), reverse=True)
+    return result
 
 def stream_bytes(data, media_type):
     if data is None:
@@ -1085,6 +1135,53 @@ def public_track_audio(track_id: str, range_header: Optional[str] = Header(defau
         status_code=status_code,
         media_type=x["audio_type"] or "audio/mpeg",
         headers=headers,
+    )
+
+
+@app.get("/api/public/external-tracks/{track_id}/audio")
+def public_external_track_audio(track_id: str, range_header: Optional[str] = Header(default=None, alias="Range")):
+    with db_conn() as conn:
+        item = conn.execute(
+            "SELECT audio_url FROM external_tracks WHERE id=%s",
+            (track_id,)
+        ).fetchone()
+    if not item:
+        raise HTTPException(404, "Трек не найден в общем каталоге")
+    headers = {
+        "User-Agent": "Spotidy/1.0 (+https://spotidy-api.onrender.com)",
+        **({"Range": range_header} if range_header else {}),
+    }
+    request = urllib.request.Request(item["audio_url"], headers=headers)
+    try:
+        upstream = urllib.request.urlopen(request, timeout=30)
+    except urllib.error.HTTPError as exc:
+        raise HTTPException(exc.code if 400 <= exc.code < 500 else 502, "Исходный MP3 сейчас недоступен") from exc
+    except Exception as exc:
+        raise HTTPException(502, "Не удалось открыть MP3 из Internet Archive") from exc
+
+    response_headers = {"Accept-Ranges": upstream.headers.get("Accept-Ranges", "bytes")}
+    for name in ("Content-Length", "Content-Range", "Last-Modified", "ETag"):
+        value = upstream.headers.get(name)
+        if value:
+            response_headers[name] = value
+    response_headers["Cache-Control"] = "public, max-age=3600"
+    status_code = getattr(upstream, "status", 200)
+
+    def stream_chunks():
+        try:
+            while True:
+                chunk = upstream.read(64 * 1024)
+                if not chunk:
+                    break
+                yield chunk
+        finally:
+            upstream.close()
+
+    return StreamingResponse(
+        stream_chunks(),
+        status_code=status_code,
+        media_type="audio/mpeg",
+        headers=response_headers,
     )
 
 @app.get("/api/rooms")
