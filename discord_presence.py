@@ -23,6 +23,7 @@ from pypresence.types import ActivityType, StatusDisplayType
 
 HOST = "127.0.0.1"
 PORT = 32145
+DEFAULT_CLIENT_ID = "1584821016398405654"
 SITE_URL = os.getenv("SPOTIDY_SITE_URL", "https://spotidy-api.onrender.com")
 IMAGE_KEY = os.getenv("SPOTIDY_DISCORD_IMAGE_KEY", "").strip()
 CONFIG_PATH = Path(__file__).with_name("discord_presence_config.json")
@@ -48,23 +49,11 @@ client_id = ""
 
 
 def load_client_id() -> str:
-    """Load the public Discord Application ID from env, local config, or prompt."""
-    value = os.getenv("SPOTIDY_DISCORD_CLIENT_ID", "").strip()
-    if not value and CONFIG_PATH.exists():
-        try:
-            saved = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
-            value = str(saved.get("client_id", "")).strip()
-        except (OSError, ValueError, TypeError):
-            value = ""
-
-    while not value:
-        print()
-        print("Создай приложение Spotidy в Discord Developer Portal.")
-        print("Скопируй Application ID из раздела General Information.")
-        value = input("Вставь Discord Application ID: ").strip()
+    """Use the Spotidy Discord Application ID; allow an explicit local override."""
+    value = os.getenv("SPOTIDY_DISCORD_CLIENT_ID", DEFAULT_CLIENT_ID).strip() or DEFAULT_CLIENT_ID
 
     if not value.isdigit() or not (17 <= len(value) <= 22):
-        raise SystemExit("Некорректный Application ID. Нужен числовой ID из Discord Developer Portal.")
+        raise SystemExit("Некорректный Discord Application ID.")
 
     try:
         CONFIG_PATH.write_text(
@@ -74,7 +63,6 @@ def load_client_id() -> str:
     except OSError as exc:
         print("Не удалось сохранить ID в конфиг:", exc)
     return value
-
 
 def connect_rpc() -> Presence:
     """Connect or reconnect to the Discord desktop client's local RPC socket."""
