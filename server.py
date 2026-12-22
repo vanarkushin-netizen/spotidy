@@ -424,7 +424,7 @@ def _ia_json(url):
             "Accept": "application/json",
         },
     )
-    with urllib.request.urlopen(request, timeout=18) as response:
+    with urllib.request.urlopen(request, timeout=10) as response:
         return json.loads(response.read().decode("utf-8"))
 
 def _ia_search_docs(query, rows=60):
@@ -516,11 +516,11 @@ def _ia_item_tracks(doc):
     cover_url = "https://archive.org/services/img/" + urllib.parse.quote(identifier, safe="")
     license_parts = license_url.rstrip("/").split("/")
     license_name = license_parts[-2] if len(license_parts) > 1 else "Creative Commons"
-    safe_id = "ia_" + hashlib.sha1((identifier + "\\n" + file_name).encode("utf-8")).hexdigest()[:24]
+    safe_id = "ia_" + hashlib.sha1((identifier + "\n" + file_name).encode("utf-8")).hexdigest()[:24]
     track_title = title
     if len(mp3_files) > 1:
         file_title = Path(file_name).stem
-        cleaned = re.sub(r"^\\d+[\\s._-]+", "", file_title).replace("_", " ").strip()
+        cleaned = re.sub(r"^\d+[\s._-]+", "", file_title).replace("_", " ").strip()
         if 2 <= len(cleaned) <= 120 and cleaned.lower() not in {identifier.lower(), title.lower()}:
             track_title = cleaned
     attribution = f"{track_title} — {artist}. {source_url}. License: {license_url}"
@@ -545,13 +545,13 @@ def _ia_item_tracks(doc):
 
 def sync_archive_catalog(force=False):
     now = time.time()
-    if not force and now - _ia_catalog_state["last_attempt"] < 6 * 60 * 60:
+    if not force and ((_ia_catalog_state["last_success"] and now - _ia_catalog_state["last_success"] < 12 * 60 * 60) or now - _ia_catalog_state["last_attempt"] < 15 * 60):
         return
     if not _ia_catalog_lock.acquire(blocking=False):
         return
     try:
         now = time.time()
-        if not force and now - _ia_catalog_state["last_attempt"] < 6 * 60 * 60:
+        if not force and ((_ia_catalog_state["last_success"] and now - _ia_catalog_state["last_success"] < 12 * 60 * 60) or now - _ia_catalog_state["last_attempt"] < 15 * 60):
             return
         _ia_catalog_state["last_attempt"] = now
 
@@ -563,19 +563,19 @@ def sync_archive_catalog(force=False):
         seen = set()
         for query in queries:
             try:
-                for doc in _ia_search_docs(query, rows=60):
+                for doc in _ia_search_docs(query, rows=40):
                     identifier = _ia_first(doc.get("identifier"))
                     if identifier and identifier not in seen:
                         seen.add(identifier)
                         docs.append(doc)
-                if len(docs) >= 30:
+                if len(docs) >= 16:
                     break
             except Exception as exc:
                 print("Internet Archive search warning:", str(exc)[:240])
 
         found = []
         with ThreadPoolExecutor(max_workers=8) as executor:
-            futures = [executor.submit(_ia_item_tracks, doc) for doc in docs[:60]]
+            futures = [executor.submit(_ia_item_tracks, doc) for doc in docs[:18]]
             for future in as_completed(futures):
                 try:
                     found.extend(future.result())
