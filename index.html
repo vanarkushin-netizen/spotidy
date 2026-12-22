@@ -884,7 +884,7 @@ async function apiRequest(path,options={}){
 }
 function sendDiscordPresence(payload){
  return fetch(DISCORD_PRESENCE_URL+"/presence",{
-  method:"POST",mode:"cors",cache:"no-store",credentials:"omit",
+  method:"POST",mode:"cors",cache:"no-store",credentials:"omit",keepalive:true,
   headers:{"Content-Type":"application/json"},
   body:JSON.stringify(payload)
  }).catch(()=>null);
