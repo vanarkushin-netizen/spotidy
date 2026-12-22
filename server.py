@@ -515,7 +515,13 @@ def _ia_item_tracks(doc):
     source_url = "https://archive.org/details/" + urllib.parse.quote(identifier, safe="")
     cover_url = "https://archive.org/services/img/" + urllib.parse.quote(identifier, safe="")
     license_parts = license_url.rstrip("/").split("/")
-    license_name = license_parts[-2] if len(license_parts) > 1 else "Creative Commons"
+    license_code = license_parts[-2] if len(license_parts) > 1 else "by"
+    license_version = license_parts[-1] if license_parts else ""
+    license_labels = {
+        "by": "CC BY", "by-sa": "CC BY-SA",
+        "zero": "CC0", "mark": "Public Domain Mark",
+    }
+    license_name = (license_labels.get(license_code, "Creative Commons") + (" " + license_version if license_version else "")).strip()
     safe_id = "ia_" + hashlib.sha1((identifier + "\n" + file_name).encode("utf-8")).hexdigest()[:24]
     track_title = title
     if len(mp3_files) > 1:
@@ -1017,7 +1023,7 @@ def delete_track(track_id: str, u=Depends(current_user)):
 
 @app.get("/api/tracks")
 def list_tracks(u=Depends(current_user)):
-    # The shared public catalogue is refreshed no more than once every six hours.
+    # The shared public catalogue is refreshed every 12 hours; failed attempts can retry after 15 minutes.
     sync_archive_catalog()
     with db_conn() as conn:
         rows = conn.execute("""SELECT t.*, u.username AS owner_name FROM tracks t JOIN users u ON u.id=t.owner_id
