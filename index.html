@@ -1163,8 +1163,6 @@ async function purgeExternalAutoTracks(){
  const local=await all("tracks");
  const stale=local.filter(t=>
   !!t.openverseId||!!t.externalProvider||
-  String(t.ownerName||"").toLowerCase().includes("openverse")||
-  String(t.ownerName||"").toLowerCase().includes("internet archive")||
   String(t.cloudId||"").startsWith("ia_")
  );
  if(!stale.length)return;
