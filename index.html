@@ -1646,7 +1646,7 @@ async function render(p,arg){
   let ownTracks=(await all("tracks")).filter(t=>t.owner===user.id).sort((a,b)=>(b.created||0)-(a.created||0));
   let playlists=(await all("playlists")).filter(x=>x.owner===user.id||x.isCollaborator);
   let favorites=ts.filter(t=>(user.favorites||[]).includes(t.id));
-  c.innerHTML='<div class="page-heading"><div><p class="eyebrow">YOUR COLLECTION</p><h1>Твоя медиатека</h1><p class="sub">Собранная тобой музыка и плейлисты.</p></div><div class="row"><button class="btn2" onclick="go(&quot;favorites&quot;)">♥ Любимое</button><button class="btn" onclick="go(&quot;upload&quot;)">＋ Загрузить трек</button></div></div>'+
+  c.innerHTML='<div class="page-heading"><div><p class="eyebrow">YOUR COLLECTION</p><h1>Твоя медиатека</h1><p class="sub">Собранная тобой музыка и плейлисты.</p></div><div class="row"><button class="btn2" onclick="refreshMyUploads()">↻ Обновить статусы</button><button class="btn2" onclick="go(&quot;favorites&quot;)">♥ Любимое</button><button class="btn" onclick="go(&quot;upload&quot;)">＋ Загрузить трек</button></div></div>'+
    '<div class="section-head"><h2>Плейлисты</h2><button onclick="createPlaylist()">＋ Создать</button></div>'+
    '<div class="cards">'+playlists.slice(0,8).map(x=>'<div class="card" onclick="go(&quot;playlist&quot;,'+x.id+')"><div class="cover">'+svgIcon("playlist")+'</div><b>'+esc(x.name)+'</b><small>'+(x.trackIds||[]).length+' треков</small></div>').join("")+(playlists.length?'':empty("Пока нет плейлистов","Создай первый плейлист и добавляй в него любимую музыку."))+'</div>'+
    '<div class="section-head"><h2>Любимые треки</h2><button onclick="go(&quot;favorites&quot;)">Все</button></div><div class="tracks">'+favorites.slice(0,6).map((t,i)=>trackHTML(t,i)).join("")+(favorites.length?'':empty("Здесь будет любимая музыка","Нажимай ♥ рядом с треком."))+'</div>'+
@@ -1831,8 +1831,10 @@ async function renderHomeDashboard(ts){
  const recent=(history||[]).slice(0,8).map(id=>ts.find(t=>t.id===id)).filter(Boolean);
  const fresh=ts.slice().sort((a,b)=>(b.created||0)-(a.created||0)).slice(0,6);
  const userTracks=ts.filter(t=>t.owner===user.id).length;
+ const notices=await apiRequest("/api/announcements").catch(()=>[]);
  $("content").innerHTML=
   '<section class="home-hero"><div class="home-hero-copy"><p class="eyebrow">SPOTIDY • YOUR MUSIC</p><h1>Хорошего прослушивания.</h1><p>Твоя музыка, плейлисты и новые находки — в одном месте.</p><div class="row"><button class="btn" onclick="go(&quot;discover&quot;)">'+svgIcon("discover")+' Для тебя</button><button class="btn2" onclick="go(&quot;upload&quot;)">'+svgIcon("plus")+' Загрузить музыку</button></div></div><div class="home-hero-art">'+svgIcon("headphones")+'</div></section>'+
+  (notices.length?'<div class="admin-public-notices">'+notices.map(n=>'<article class="admin-public-notice"><span>НОВОСТЬ SPOTIDY</span><b>'+esc(n.title)+'</b><p>'+esc(n.body)+'</p></article>').join("")+'</div>':'')+
   '<div class="home-shortcuts">'+
    '<button class="home-shortcut" onclick="go(&quot;favorites&quot;)"><span class="shortcut-art fav-art">'+svgIcon("heart")+'</span><span><b>Любимые треки</b><small>Твоя подборка</small></span><span class="shortcut-arrow">'+svgIcon("play")+'</span></button>'+
    '<button class="home-shortcut" onclick="go(&quot;library&quot;)"><span class="shortcut-art lib-art">'+svgIcon("library")+'</span><span><b>Медиатека</b><small>'+userTracks+' твоих треков</small></span><span class="shortcut-arrow">'+svgIcon("play")+'</span></button>'+
@@ -1982,6 +1984,20 @@ function adminExportCSV(){
  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="spotidy-users.csv";a.click();URL.revokeObjectURL(url);
 }
 
+async function refreshMyUploads(showMessage=true){
+ if(!user?.cloudId)return;
+ try{
+  let offset=0,total=0,items=[];
+  do{
+   const data=await apiRequest("/api/catalog?limit=60&offset="+offset+"&mine=true");
+   items.push(...(data.items||[]));total=Number(data.total)||0;offset+=(data.items||[]).length;
+   if(!data.items?.length)break;
+  }while(offset<total&&offset<6000);
+  await localizeCatalogItems(items);
+  if(showMessage)toast("Статусы твоих загрузок обновлены.");
+  if(page==="library")await go("library",null,false);
+ }catch(e){if(showMessage)toast("Не удалось обновить статусы: "+e.message);else console.warn(e)}
+}
 async function renderCatalogPage(append=false){
  const c=$("content"),offset=append?catalogOffset:0;
  if(!append){catalogOffset=0;catalogTotal=0;catalogItems=[];c.innerHTML='<div class="page-loading">'+svgIcon("waveform")+' Загружаем каталог…</div>'}
