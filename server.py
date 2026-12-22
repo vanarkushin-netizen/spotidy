@@ -1,7 +1,6 @@
 import os, secrets, hashlib, hmac, base64, json, time, uuid, urllib.parse, urllib.request, urllib.error
 import re
 import jwt
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
 from typing import Optional
 from fastapi import FastAPI, HTTPException, Depends, Header, UploadFile, File, Form
@@ -32,6 +31,7 @@ def init_db():
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS banner TEXT",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS artist_name TEXT NOT NULL DEFAULT ''",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS artist_bio TEXT NOT NULL DEFAULT ''",
+        "DROP TABLE IF EXISTS external_tracks",
         """CREATE TABLE IF NOT EXISTS user_library (
             user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
             favorite_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
@@ -45,26 +45,6 @@ def init_db():
             audio_data BYTEA NOT NULL, audio_type TEXT NOT NULL, cover_data BYTEA, cover_type TEXT,
             created BIGINT NOT NULL, approved BOOLEAN NOT NULL DEFAULT TRUE
         )""",
-        """CREATE TABLE IF NOT EXISTS external_tracks (
-            id TEXT PRIMARY KEY,
-            provider TEXT NOT NULL,
-            source_id TEXT NOT NULL,
-            file_name TEXT NOT NULL,
-            title TEXT NOT NULL,
-            artist TEXT NOT NULL DEFAULT '',
-            album TEXT NOT NULL DEFAULT '',
-            genre TEXT NOT NULL DEFAULT '',
-            duration DOUBLE PRECISION NOT NULL DEFAULT 0,
-            audio_url TEXT NOT NULL,
-            cover_url TEXT,
-            source_url TEXT NOT NULL,
-            license TEXT NOT NULL,
-            license_url TEXT NOT NULL,
-            attribution TEXT NOT NULL DEFAULT '',
-            created BIGINT NOT NULL,
-            UNIQUE(provider, source_id, file_name)
-        )""",
-        "CREATE INDEX IF NOT EXISTS external_tracks_created_idx ON external_tracks(created DESC)",
         """CREATE TABLE IF NOT EXISTS playlists (
             id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id), name TEXT NOT NULL,
             description TEXT NOT NULL DEFAULT '', public BOOLEAN NOT NULL DEFAULT TRUE,
@@ -239,390 +219,6 @@ def health():
     except Exception:
         raise HTTPException(503, "PostgreSQL недоступна")
 
-_apple_music_token_cache = {"token": None, "expires_at": 0}
-
-@app.get("/api/apple-music/developer-token")
-def apple_music_developer_token():
-    """Return a short-lived MusicKit developer token; never expose the .p8 private key."""
-    team_id = os.getenv("APPLE_MUSIC_TEAM_ID", "").strip()
-    key_id = os.getenv("APPLE_MUSIC_KEY_ID", "").strip()
-    private_key = os.getenv("APPLE_MUSIC_PRIVATE_KEY", "").strip().replace("\\n", "\n")
-    if not (team_id and key_id and private_key):
-        raise HTTPException(
-            503,
-            "Apple Music пока не настроен. В Render добавь APPLE_MUSIC_TEAM_ID, APPLE_MUSIC_KEY_ID и APPLE_MUSIC_PRIVATE_KEY."
-        )
-    now = int(time.time())
-    cached = _apple_music_token_cache
-    if cached["token"] and now < int(cached["expires_at"]) - 3600:
-        return {"developer_token": cached["token"], "expires_at": cached["expires_at"]}
-
-    origins = [
-        item.strip().rstrip("/")
-        for item in os.getenv(
-            "APPLE_MUSIC_ALLOWED_ORIGINS",
-            "https://spotidy-api.onrender.com,https://vanarkushin-netizen.github.io"
-        ).split(",")
-        if item.strip()
-    ]
-    try:
-        token = jwt.encode(
-            {"iss": team_id, "iat": now, "exp": now + 30 * 24 * 60 * 60, "origin": origins},
-            private_key,
-            algorithm="ES256",
-            headers={"kid": key_id},
-        )
-    except Exception as exc:
-        raise HTTPException(503, "Не удалось создать Apple Music developer token. Проверь Team ID, Key ID и private key в Render.") from exc
-
-    expires_at = now + 30 * 24 * 60 * 60
-    _apple_music_token_cache.update({"token": token, "expires_at": expires_at})
-    return {"developer_token": token, "expires_at": expires_at}
-
-
-POPULAR_MARKETS = [
-    ("ru", "Россия", "ru"),
-    ("us", "США", "en"),
-    ("gb", "Великобритания", "en"),
-    ("ca", "Канада", "en"),
-    ("au", "Австралия", "en"),
-]
-_popular_charts_cache = {"saved_at": 0, "payload": None}
-
-def fetch_apple_popular_chart(market):
-    code, label, language = market
-    errors = []
-    for host in ("rss.marketingtools.apple.com", "rss.applemarketingtools.com"):
-        for limit in (200, 100):
-            url = f"https://{host}/api/v2/{code}/music/most-played/{limit}/songs.json"
-            request = urllib.request.Request(
-                url,
-                headers={"User-Agent": "Spotidy/1.0 (+https://spotidy-api.onrender.com)", "Accept": "application/json"},
-            )
-            try:
-                with urllib.request.urlopen(request, timeout=10) as response:
-                    payload = json.loads(response.read().decode("utf-8"))
-                results = payload.get("feed", {}).get("results", [])
-                if not isinstance(results, list) or not results:
-                    raise ValueError("Apple Music returned an empty chart")
-                songs = []
-                for rank, item in enumerate(results, 1):
-                    title = str(item.get("name") or item.get("trackName") or "").strip()
-                    artist = str(item.get("artistName") or "").strip()
-                    store_url = str(item.get("url") or "").strip()
-                    if not title or not artist:
-                        continue
-                    if not store_url.startswith("https://music.apple.com/"):
-                        query = urllib.parse.urlencode({"term": f"{title} {artist}"})
-                        store_url = f"https://music.apple.com/{code}/search?{query}"
-                    artwork = item.get("artwork") or {}
-                    artwork_url = artwork.get("url", "") if isinstance(artwork, dict) else ""
-                    if artwork_url:
-                        artwork_url = str(artwork_url).replace("{w}", "160").replace("{h}", "160").replace("{f}", "jpg")
-                        if not artwork_url.startswith("https://"):
-                            artwork_url = ""
-                    raw_id = str(item.get("id") or "")
-                    parsed_url = urllib.parse.urlparse(store_url)
-                    query_id = urllib.parse.parse_qs(parsed_url.query).get("i", [""])[0]
-                    music_id = raw_id if raw_id.isdigit() else (query_id if query_id.isdigit() else "")
-                    if not music_id:
-                        path_match = re.search(r"/(\d+)(?:$|/)", parsed_url.path)
-                        music_id = path_match.group(1) if path_match else ""
-                    songs.append({
-                        "id": raw_id or f"{code}-{rank}",
-                        "music_id": music_id,
-                        "title": title,
-                        "artist": artist,
-                        "album": str(item.get("albumName") or ""),
-                        "store_url": store_url,
-                        "artwork_url": artwork_url,
-                        "rank": rank,
-                        "market": code,
-                        "market_label": label,
-                        "language_group": language,
-                    })
-                if songs:
-                    return {"code": code, "label": label, "language_group": language, "tracks": songs}
-                raise ValueError("Apple Music chart contained no usable tracks")
-            except Exception as exc:
-                errors.append(str(exc))
-    raise RuntimeError(f"{label}: " + "; ".join(errors[-2:]))
-
-@app.get("/api/discover/popular")
-def discover_popular_tracks():
-    now = time.time()
-    cached = _popular_charts_cache.get("payload")
-    if cached and now - _popular_charts_cache.get("saved_at", 0) < 1800:
-        return cached
-
-    markets = []
-    failures = []
-    with ThreadPoolExecutor(max_workers=len(POPULAR_MARKETS)) as executor:
-        futures = {executor.submit(fetch_apple_popular_chart, market): market for market in POPULAR_MARKETS}
-        for future in as_completed(futures):
-            try:
-                markets.append(future.result())
-            except Exception as exc:
-                failures.append(str(exc))
-    markets.sort(key=lambda item: POPULAR_MARKETS.index(
-        next(market for market in POPULAR_MARKETS if market[0] == item["code"])
-    ))
-    total = sum(len(item["tracks"]) for item in markets)
-    if total == 0:
-        raise HTTPException(502, "Не удалось загрузить популярные чарты Apple Music. Попробуй обновить страницу позже.")
-    payload = {
-        "provider": "Apple Music",
-        "updated": int(time.time()),
-        "total": total,
-        "markets": markets,
-        "partial": bool(failures),
-        "message": "; ".join(failures)[:500] if failures else "",
-    }
-    _popular_charts_cache["saved_at"] = now
-    _popular_charts_cache["payload"] = payload
-    return payload
-
-
-
-# Shared MP3 catalogue from Internet Archive public APIs.
-# Accept only CC BY, CC BY-SA, CC0 and Public Domain Mark licences.
-IA_ALLOWED_LICENSE_PATHS = (
-    "/licenses/by/",
-    "/licenses/by-sa/",
-    "/publicdomain/zero/",
-    "/publicdomain/mark/",
-)
-_ia_catalog_state = {"last_attempt": 0, "last_success": 0}
-_ia_catalog_lock = __import__("threading").Lock()
-
-def _ia_first(value, default=""):
-    if isinstance(value, list):
-        value = value[0] if value else default
-    if isinstance(value, dict):
-        return default
-    return str(value if value is not None else default).strip()
-
-def _ia_license(url):
-    value = str(url or "").strip()
-    try:
-        parsed = urllib.parse.urlparse(value)
-        host = (parsed.hostname or "").lower()
-        path = (parsed.path or "").lower()
-        if host not in {"creativecommons.org", "www.creativecommons.org"}:
-            return ""
-        if any(path.startswith(prefix) for prefix in IA_ALLOWED_LICENSE_PATHS):
-            return value
-    except Exception:
-        return ""
-    return ""
-
-def _ia_json(url):
-    request = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": "Spotidy/1.0 (+https://spotidy-api.onrender.com)",
-            "Accept": "application/json",
-        },
-    )
-    with urllib.request.urlopen(request, timeout=10) as response:
-        return json.loads(response.read().decode("utf-8"))
-
-def _ia_search_docs(query, rows=60):
-    params = [
-        ("q", query),
-        ("fl[]", "identifier"),
-        ("fl[]", "title"),
-        ("fl[]", "creator"),
-        ("fl[]", "licenseurl"),
-        ("fl[]", "subject"),
-        ("rows", str(rows)),
-        ("page", "1"),
-        ("output", "json"),
-        ("sort[]", "downloads desc"),
-    ]
-    url = "https://archive.org/advancedsearch.php?" + urllib.parse.urlencode(params)
-    payload = _ia_json(url)
-    return payload.get("response", {}).get("docs", []) if isinstance(payload, dict) else []
-
-def _ia_item_tracks(doc):
-    identifier = _ia_first(doc.get("identifier"))
-    if not identifier or not re.fullmatch(r"[A-Za-z0-9._-]{3,160}", identifier):
-        return []
-
-    payload = _ia_json("https://archive.org/metadata/" + urllib.parse.quote(identifier, safe=""))
-    meta = payload.get("metadata") or {}
-    if not isinstance(meta, dict) or str(meta.get("mediatype") or "").lower() != "audio":
-        return []
-
-    license_url = _ia_license(meta.get("licenseurl") or doc.get("licenseurl"))
-    if not license_url:
-        return []
-
-    title = _ia_first(meta.get("title") or doc.get("title"), identifier)[:240]
-    artist = _ia_first(meta.get("creator") or doc.get("creator"), "Неизвестный автор")[:240]
-    subject = meta.get("subject") or doc.get("subject") or []
-    if isinstance(subject, str):
-        subject_text = subject.replace(";", " ")
-    elif isinstance(subject, list):
-        subject_text = " ".join(str(x) for x in subject)
-    else:
-        subject_text = ""
-
-    keywords = (
-        "music", "song", "rock", "pop", "electronic", "jazz", "folk",
-        "classical", "instrument", "soundtrack", "hip-hop", "ambient"
-    )
-    collection = meta.get("collection") or []
-    collection_text = " ".join(collection if isinstance(collection, list) else [str(collection)]).lower()
-    title_text = (title + " " + artist).lower()
-    if not any(term in subject_text.lower() for term in keywords):
-        if not any(term in collection_text or term in title_text for term in keywords):
-            return []
-
-    mp3_files = []
-    for file_info in payload.get("files") or []:
-        if not isinstance(file_info, dict):
-            continue
-        file_name = str(file_info.get("name") or "")
-        if not file_name.lower().endswith(".mp3") or file_name.startswith("__"):
-            continue
-        format_name = str(file_info.get("format") or "").lower()
-        if format_name and "mp3" not in format_name:
-            continue
-        try:
-            duration = float(file_info.get("length") or 0)
-        except (TypeError, ValueError):
-            duration = 0
-        if duration and (duration < 12 or duration > 1200):
-            continue
-        try:
-            size = int(file_info.get("size") or 0)
-        except (TypeError, ValueError):
-            size = 0
-        mp3_files.append((duration, size, file_name, format_name))
-
-    if not mp3_files:
-        return []
-    # One MP3 rendition per Archive item prevents duplicate bitrates appearing as separate tracks.
-    mp3_files.sort(key=lambda item: (("vbr" in item[3]) or ("128" in item[3]), item[1]), reverse=True)
-    duration, _, file_name, _ = mp3_files[0]
-    audio_url = (
-        "https://archive.org/download/"
-        + urllib.parse.quote(identifier, safe="")
-        + "/"
-        + urllib.parse.quote(file_name, safe="/")
-    )
-    source_url = "https://archive.org/details/" + urllib.parse.quote(identifier, safe="")
-    cover_url = "https://archive.org/services/img/" + urllib.parse.quote(identifier, safe="")
-    license_parts = [part for part in urllib.parse.urlparse(license_url).path.split("/") if part]
-    license_labels = {
-        "by": "CC BY", "by-sa": "CC BY-SA",
-        "zero": "CC0", "mark": "Public Domain Mark",
-    }
-    license_code = next((part for part in license_parts if part in license_labels), "by")
-    license_index = license_parts.index(license_code)
-    license_version = license_parts[license_index + 1] if license_index + 1 < len(license_parts) else ""
-    if license_version == "us" and license_index + 2 < len(license_parts):
-        license_version += " " + license_parts[license_index + 2]
-    license_name = (license_labels[license_code] + (" " + license_version if license_version else "")).strip()
-    safe_id = "ia_" + hashlib.sha1((identifier + "\n" + file_name).encode("utf-8")).hexdigest()[:24]
-    track_title = title
-    if len(mp3_files) > 1:
-        file_title = Path(file_name).stem
-        cleaned = re.sub(r"^\d+[\s._-]+", "", file_title).replace("_", " ").strip()
-        if 2 <= len(cleaned) <= 120 and cleaned.lower() not in {identifier.lower(), title.lower()}:
-            track_title = cleaned
-    attribution = f"{track_title} — {artist}. {source_url}. License: {license_url}"
-    return [{
-        "id": safe_id,
-        "provider": "Internet Archive",
-        "source_id": identifier,
-        "file_name": file_name,
-        "title": track_title[:240],
-        "artist": artist,
-        "album": _ia_first(meta.get("album"), title)[:240],
-        "genre": subject_text[:300],
-        "duration": round(duration, 2),
-        "audio_url": audio_url,
-        "cover_url": cover_url,
-        "source_url": source_url,
-        "license": license_name,
-        "license_url": license_url,
-        "attribution": attribution[:1000],
-        "created": int(time.time()),
-    }]
-
-def sync_archive_catalog(force=False):
-    now = time.time()
-    if not force and ((_ia_catalog_state["last_success"] and now - _ia_catalog_state["last_success"] < 12 * 60 * 60) or now - _ia_catalog_state["last_attempt"] < 15 * 60):
-        return
-    if not _ia_catalog_lock.acquire(blocking=False):
-        return
-    try:
-        now = time.time()
-        if not force and ((_ia_catalog_state["last_success"] and now - _ia_catalog_state["last_success"] < 12 * 60 * 60) or now - _ia_catalog_state["last_attempt"] < 15 * 60):
-            return
-        _ia_catalog_state["last_attempt"] = now
-
-        queries = (
-            "mediatype:audio AND subject:music AND licenseurl:http*creativecommons.org*",
-            "mediatype:audio AND licenseurl:http*creativecommons.org*",
-        )
-        docs = []
-        seen = set()
-        for query in queries:
-            try:
-                for doc in _ia_search_docs(query, rows=40):
-                    identifier = _ia_first(doc.get("identifier"))
-                    if identifier and identifier not in seen:
-                        seen.add(identifier)
-                        docs.append(doc)
-                if len(docs) >= 12:
-                    break
-            except Exception as exc:
-                print("Internet Archive search warning:", str(exc)[:240])
-
-        found = []
-        with ThreadPoolExecutor(max_workers=12) as executor:
-            futures = [executor.submit(_ia_item_tracks, doc) for doc in docs[:12]]
-            for future in as_completed(futures):
-                try:
-                    found.extend(future.result())
-                except Exception as exc:
-                    print("Internet Archive metadata warning:", str(exc)[:200])
-
-        found = found[:100]
-        if found:
-            with db_conn() as conn:
-                for item in found:
-                    conn.execute(
-                        """INSERT INTO external_tracks
-                           (id,provider,source_id,file_name,title,artist,album,genre,duration,audio_url,
-                            cover_url,source_url,license,license_url,attribution,created)
-                           VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
-                           ON CONFLICT(id) DO UPDATE SET
-                             title=EXCLUDED.title,artist=EXCLUDED.artist,album=EXCLUDED.album,
-                             genre=EXCLUDED.genre,duration=EXCLUDED.duration,audio_url=EXCLUDED.audio_url,
-                             cover_url=EXCLUDED.cover_url,source_url=EXCLUDED.source_url,
-                             license=EXCLUDED.license,license_url=EXCLUDED.license_url,
-                             attribution=EXCLUDED.attribution""",
-                        (
-                            item["id"], item["provider"], item["source_id"], item["file_name"],
-                            item["title"], item["artist"], item["album"], item["genre"],
-                            item["duration"], item["audio_url"], item["cover_url"], item["source_url"],
-                            item["license"], item["license_url"], item["attribution"], item["created"],
-                        )
-                    )
-            _ia_catalog_state["last_success"] = time.time()
-            print(f"Internet Archive catalog synced: {len(found)} MP3 tracks")
-        else:
-            print("Internet Archive catalog sync returned no verified MP3 tracks")
-    except Exception as exc:
-        print("Internet Archive catalog sync failed:", str(exc)[:400])
-    finally:
-        _ia_catalog_lock.release()
-
-
 @app.post("/api/register")
 def register(body: AuthBody):
     name = body.username.strip()
@@ -724,17 +320,11 @@ def save_my_library(body: LibraryStateBody, u=Depends(current_user)):
     favorite_ids = list(dict.fromkeys(body.favorite_ids))[:1000]
     history_ids = list(dict.fromkeys(body.history_ids))[:200]
     with db_conn() as conn:
-        requested_ids = list(set(favorite_ids + history_ids))
         valid = conn.execute(
             "SELECT id FROM tracks WHERE approved=TRUE AND id = ANY(%s)",
-            (requested_ids,)
-        ).fetchall()
-        external_valid = conn.execute(
-            "SELECT id FROM external_tracks WHERE id = ANY(%s)",
-            (requested_ids,)
+            (list(set(favorite_ids + history_ids)),)
         ).fetchall()
         allowed = {row["id"] for row in valid}
-        allowed.update(row["id"] for row in external_valid)
         favorite_ids = [x for x in favorite_ids if x in allowed]
         history_ids = [x for x in history_ids if x in allowed]
         conn.execute(
@@ -1032,41 +622,10 @@ def delete_track(track_id: str, u=Depends(current_user)):
 
 @app.get("/api/tracks")
 def list_tracks(u=Depends(current_user)):
-    # The shared public catalogue is refreshed every 12 hours; failed attempts can retry after 15 minutes.
-    sync_archive_catalog()
     with db_conn() as conn:
         rows = conn.execute("""SELECT t.*, u.username AS owner_name FROM tracks t JOIN users u ON u.id=t.owner_id
             WHERE t.approved=TRUE ORDER BY t.created DESC""").fetchall()
-        external_rows = conn.execute(
-            """SELECT * FROM external_tracks ORDER BY created DESC LIMIT 500"""
-        ).fetchall()
-
-    result = [
-        {
-            "id":x["id"],"owner_id":x["owner_id"],"owner_name":x["owner_name"],
-            "title":x["title"],"artist":x["artist"],"album":x["album"],"genre":x["genre"],
-            "lyrics":x["lyrics"],"duration":x["duration"],
-            "audio_url":"/api/tracks/"+x["id"]+"/audio",
-            "cover_url":"/api/tracks/"+x["id"]+"/cover" if x["cover_data"] is not None else None,
-            "created":x["created"]
-        }
-        for x in rows
-    ]
-    result.extend([
-        {
-            "id":x["id"],"owner_id":None,"owner_name":x["provider"],
-            "title":x["title"],"artist":x["artist"],"album":x["album"],"genre":x["genre"],
-            "lyrics":"","duration":x["duration"],
-            "audio_url":"/api/public/external-tracks/"+x["id"]+"/audio",
-            "cover_url":x["cover_url"],"created":x["created"],
-            "external_provider":x["provider"],"source_url":x["source_url"],
-            "license":x["license"],"license_url":x["license_url"],
-            "attribution":x["attribution"]
-        }
-        for x in external_rows
-    ])
-    result.sort(key=lambda item: int(item.get("created") or 0), reverse=True)
-    return result
+    return [{"id":x["id"],"owner_id":x["owner_id"],"owner_name":x["owner_name"],"title":x["title"],"artist":x["artist"],"album":x["album"],"genre":x["genre"],"lyrics":x["lyrics"],"duration":x["duration"],"audio_url":"/api/tracks/"+x["id"]+"/audio","cover_url":"/api/tracks/"+x["id"]+"/cover" if x["cover_data"] is not None else None,"created":x["created"]} for x in rows]
 
 def stream_bytes(data, media_type):
     if data is None:
@@ -1152,53 +711,6 @@ def public_track_audio(track_id: str, range_header: Optional[str] = Header(defau
         headers=headers,
     )
 
-
-@app.get("/api/public/external-tracks/{track_id}/audio")
-def public_external_track_audio(track_id: str, range_header: Optional[str] = Header(default=None, alias="Range")):
-    with db_conn() as conn:
-        item = conn.execute(
-            "SELECT audio_url FROM external_tracks WHERE id=%s",
-            (track_id,)
-        ).fetchone()
-    if not item:
-        raise HTTPException(404, "Трек не найден в общем каталоге")
-    headers = {
-        "User-Agent": "Spotidy/1.0 (+https://spotidy-api.onrender.com)",
-        **({"Range": range_header} if range_header else {}),
-    }
-    request = urllib.request.Request(item["audio_url"], headers=headers)
-    try:
-        upstream = urllib.request.urlopen(request, timeout=30)
-    except urllib.error.HTTPError as exc:
-        raise HTTPException(exc.code if 400 <= exc.code < 500 else 502, "Исходный MP3 сейчас недоступен") from exc
-    except Exception as exc:
-        raise HTTPException(502, "Не удалось открыть MP3 из Internet Archive") from exc
-
-    response_headers = {"Accept-Ranges": upstream.headers.get("Accept-Ranges", "bytes")}
-    for name in ("Content-Length", "Content-Range", "Last-Modified", "ETag"):
-        value = upstream.headers.get(name)
-        if value:
-            response_headers[name] = value
-    response_headers["Cache-Control"] = "public, max-age=3600"
-    status_code = getattr(upstream, "status", 200)
-
-    def stream_chunks():
-        try:
-            while True:
-                chunk = upstream.read(64 * 1024)
-                if not chunk:
-                    break
-                yield chunk
-        finally:
-            upstream.close()
-
-    return StreamingResponse(
-        stream_chunks(),
-        status_code=status_code,
-        media_type="audio/mpeg",
-        headers=response_headers,
-    )
-
 @app.get("/api/rooms")
 def get_rooms(u=Depends(current_user)):
     with db_conn() as conn:
@@ -1261,11 +773,7 @@ def update_room_state(code: str, body: RoomStateBody, u=Depends(current_user)):
             existing = conn.execute(
                 "SELECT id FROM tracks WHERE id=ANY(%s) AND approved=TRUE", (queue_ids,)
             ).fetchall()
-            external_existing = conn.execute(
-                "SELECT id FROM external_tracks WHERE id=ANY(%s)", (queue_ids,)
-            ).fetchall()
             valid_ids = {x["id"] for x in existing}
-            valid_ids.update(x["id"] for x in external_existing)
             queue_ids = [x for x in queue_ids if x in valid_ids]
         track_id = body.track_id if body.track_id in queue_ids else (queue_ids[0] if queue_ids else None)
         conn.execute(
