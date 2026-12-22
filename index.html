@@ -1018,7 +1018,7 @@ async function playAppleMusicQueueIndex(index,restart=false){
   const music=await getAppleMusicInstance();
   if(!appleMusicAuthorized){await music.authorize();appleMusicAuthorized=true}
   const descriptor=song.music_id?{song:String(song.music_id)}:{url:song.store_url};
-  if(!descriptor.song&&!descriptor.url)throw new Error("У песни нет Apple Music ID");
+  if(!descriptor.song)throw new Error("У этой песни Apple Music не вернул идентификатор для воспроизведения.");
   if(!appleMusicMode)audio.pause();
   await music.setQueue(descriptor);
   appleMusicMode=true;appleMusicQueueIndex=index;
@@ -1646,9 +1646,10 @@ function renderPopularCharts(){
  const query=String($("popularSearch")?.value||"").trim().toLowerCase();
  const songs=markets.flatMap(m=>m.tracks||[]).filter(t=>!query||(t.title+" "+t.artist+" "+t.market_label).toLowerCase().includes(query));
  const visible=songs.slice(0,popularChartLimit);
+ window.spotidyPopularVisibleSongs=visible;
  target.innerHTML=songs.length?`
   <div class="section-head"><h2>${songs.length} результатов</h2></div>
-  <div class="tracks popular-tracks">${visible.map(t=>`<div class="popular-track"><span class="popular-rank">${t.rank}</span><img src="${esc(t.artwork_url||"")}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div class="popular-track-info"><b>${esc(t.title)}</b><small>${esc(t.artist)} · ${esc(t.market_label)}</small></div><a class="popular-link" href="${esc(t.store_url)}" target="_blank" rel="noopener noreferrer">Apple Music ↗</a></div>`).join("")}</div>
+  <div class="tracks popular-tracks">${visible.map((t,i)=>`<div class="popular-track"><span class="popular-rank">${t.rank}</span><img src="${esc(t.artwork_url||"")}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div class="popular-track-info"><b>${esc(t.title)}</b><small>${esc(t.artist)} · ${esc(t.market_label)}</small></div><button class="popular-listen" onclick="playPopularTrackAt(${i},'popular')" ${t.music_id?"":"disabled"} title="${t.music_id?"Слушать в Spotidy":"Apple Music ID недоступен"}">${svgIcon("play")}Слушать</button></div>`).join("")}</div>
   ${songs.length>popularChartLimit?`<div style="text-align:center;margin:20px"><button class="btn2" onclick="showMorePopularCharts()">Показать ещё 60</button></div>`:""}
  ` : empty("Ничего не найдено","Попробуй изменить запрос или страну.");
 }
@@ -1875,7 +1876,7 @@ function previous(){
  if(isPartyFollower())return toast("В Jam-комнате музыкой управляет владелец.");
  if(appleMusicMode){
   const position=Number(appleMusicInstance?.player?.currentPlaybackTime)||0;
-  if(position>3&&appleMusicInstance?.player){appleMusicInstance.player.currentPlaybackTime=0;updateAppleMusicProgress();return}
+  if(position>3&&appleMusicInstance?.player){appleMusicInstance.player.seekToTime(0).then(updateAppleMusicProgress).catch(e=>toast("Не удалось перемотать: "+String(e.message||e)));return}
   if(!appleMusicQueue.length)return;
   const index=(appleMusicQueueIndex-1+appleMusicQueue.length)%appleMusicQueue.length;
   return playAppleMusicQueueIndex(index,true);
@@ -1884,13 +1885,13 @@ function previous(){
  if(!queue.length)return;
  qi=(qi-1+queue.length)%queue.length;loadTrack(queue[qi]);
 }
-function toggleShuffle(){shuffle=!shuffle;$("shuffleBtn").classList.toggle("liked",shuffle);if(appleMusicMode&&appleMusicInstance?.player)appleMusicInstance.player.shuffle=shuffle;toast(shuffle?"Перемешивание включено":"Перемешивание выключено")}
+function toggleShuffle(){shuffle=!shuffle;$("shuffleBtn").classList.toggle("liked",shuffle);if(appleMusicMode&&appleMusicInstance?.player)appleMusicInstance.player.shuffleMode=shuffle?(window.MusicKit?.PlayerShuffleMode?.songs??1):(window.MusicKit?.PlayerShuffleMode?.off??0);toast(shuffle?"Перемешивание включено":"Перемешивание выключено")}
 function toggleRepeat(){repeat=!repeat;$("repeatBtn").classList.toggle("liked",repeat);if(appleMusicMode&&appleMusicInstance?.player)appleMusicInstance.player.repeatMode=repeat?(window.MusicKit?.PlayerRepeatMode?.all??"all"):(window.MusicKit?.PlayerRepeatMode?.none??"none");toast(repeat?"Повтор включён":"Повтор выключен")}
 function seek(v){
  if(isPartyFollower())return toast("В Jam-комнате музыкой управляет владелец.");
  if(appleMusicMode&&appleMusicInstance?.player){
   const duration=Number(appleMusicInstance.player.currentPlaybackDuration)||0;
-  if(duration)appleMusicInstance.player.currentPlaybackTime=duration*v/1000;
+  if(duration)appleMusicInstance.player.seekToTime(duration*v/1000).then(updateAppleMusicProgress).catch(e=>toast("Не удалось перемотать: "+String(e.message||e)));
   return;
  }
  if(audio.duration){audio.currentTime=audio.duration*v/1000;schedulePartyPublish(250)}
