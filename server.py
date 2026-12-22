@@ -568,14 +568,14 @@ def sync_archive_catalog(force=False):
                     if identifier and identifier not in seen:
                         seen.add(identifier)
                         docs.append(doc)
-                if len(docs) >= 16:
+                if len(docs) >= 12:
                     break
             except Exception as exc:
                 print("Internet Archive search warning:", str(exc)[:240])
 
         found = []
-        with ThreadPoolExecutor(max_workers=8) as executor:
-            futures = [executor.submit(_ia_item_tracks, doc) for doc in docs[:18]]
+        with ThreadPoolExecutor(max_workers=12) as executor:
+            futures = [executor.submit(_ia_item_tracks, doc) for doc in docs[:12]]
             for future in as_completed(futures):
                 try:
                     found.extend(future.result())
@@ -1246,7 +1246,11 @@ def update_room_state(code: str, body: RoomStateBody, u=Depends(current_user)):
             existing = conn.execute(
                 "SELECT id FROM tracks WHERE id=ANY(%s) AND approved=TRUE", (queue_ids,)
             ).fetchall()
+            external_existing = conn.execute(
+                "SELECT id FROM external_tracks WHERE id=ANY(%s)", (queue_ids,)
+            ).fetchall()
             valid_ids = {x["id"] for x in existing}
+            valid_ids.update(x["id"] for x in external_existing)
             queue_ids = [x for x in queue_ids if x in valid_ids]
         track_id = body.track_id if body.track_id in queue_ids else (queue_ids[0] if queue_ids else None)
         conn.execute(
