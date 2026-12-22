@@ -80,6 +80,11 @@ h1{font-size:30px;margin:0 0 8px}h2{font-size:22px;margin:0}
 .offline-action.is-saved{color:var(--green);border-color:#1ed76055;background:#1ed7600d}
 .offline-mark{display:inline-flex;align-items:center;gap:3px;margin-left:7px;padding:2px 6px;border-radius:10px;background:#1ed76018;color:var(--green);font-size:9px;font-weight:800;vertical-align:middle;letter-spacing:.3px}
 .offline-mark .svg-ico{width:11px;height:11px}
+.track-play{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;min-width:32px;border:0;border-radius:50%;background:transparent;color:#d7d7d7;cursor:pointer}
+.track-play:hover{background:#ffffff18;color:var(--green)}
+.track-play .svg-ico{width:17px;height:17px}
+.track-info{cursor:default}
+.track-card{cursor:default}
 .icon{background:none;border:0;color:#b5b5b5;font-size:19px;padding:5px}
 .icon:hover{color:white}.icon.liked{color:var(--green)}
 .field{display:flex;flex-direction:column;gap:7px;margin:13px 0;flex:1;min-width:180px}
@@ -481,6 +486,9 @@ button{font-family:inherit;line-height:1.2}
  .player-right .icon{width:28px;height:28px;min-width:28px;min-height:28px;flex-basis:28px}
 }
 @media(max-width:850px){
+ .offline-action{width:30px;min-width:30px;padding:5px}
+ .offline-action span{display:none}
+ .track-play{width:29px;height:29px;min-width:29px}
  .row{align-items:stretch}
  .row>.field{flex:1 1 100%;min-width:0}
  .row>.btn,.row>.btn2,.row>.danger{align-self:center}
@@ -1215,8 +1223,9 @@ function trackHTML(t,i,own=false){
    ? `<span class="offline-action is-saved" title="Файл уже хранится на этом устройстве">${svgIcon("check")}<span>На устройстве</span></span>`
    : `<button class="offline-action" onclick="downloadOffline(${t.id})" title="Скачать трек для офлайн-прослушивания">${svgIcon("download")}<span>Скачать</span></button>`;
  return `<div class="track"><span style="color:#aaa">${i+1}</span><img src="${t.cover?fileURL(t.cover):""}" onerror="this.style.visibility='hidden'">
- <div class="track-info" onclick="playTrack(${t.id})"><b>${esc(t.title)}${offline?` <span class="offline-mark">${svgIcon("download")} ОФЛАЙН</span>`:""}</b><small>${esc(t.artist||"Неизвестный исполнитель")}${t.ownerName?" · "+esc(t.ownerName):""}</small></div>
+ <div class="track-info"><b>${esc(t.title)}${offline?` <span class="offline-mark">${svgIcon("download")} ОФЛАЙН</span>`:""}</b><small>${esc(t.artist||"Неизвестный исполнитель")}${t.ownerName?" · "+esc(t.ownerName):""}</small></div>
  <span class="track-time">${fmt(t.duration)}</span><div class="track-actions">
+ <button class="track-play" onclick="playTrack(${t.id})" title="Воспроизвести ${esc(t.title)}" aria-label="Воспроизвести ${esc(t.title)}">${svgIcon("play")}</button>
  ${offlineAction}
  <button class="icon ${(user.favorites||[]).includes(t.id)?"liked":""}" data-like-id="${t.id}" onclick="like(${t.id})" title="В избранное">${svgIcon("heart",(user.favorites||[]).includes(t.id))}</button>
  <button class="icon extra" onclick="playlistMenu(${t.id})" title="Добавить в плейлист">＋</button>
@@ -1224,7 +1233,7 @@ function trackHTML(t,i,own=false){
  </div></div>`;
 }
 function card(t){
- return `<div class="card" onclick="playTrack(${t.id})"><div class="cover">${imageHTML(t.cover)}</div><b>${esc(t.title)}</b><small>${esc(t.artist)}</small><button class="card-play" onclick="event.stopPropagation();playTrack(${t.id})">${svgIcon("play")}</button></div>`;
+ return `<div class="card track-card"><div class="cover">${imageHTML(t.cover)}</div><b>${esc(t.title)}</b><small>${esc(t.artist)}</small><button class="card-play" onclick="playTrack(${t.id})" title="Воспроизвести" aria-label="Воспроизвести">${svgIcon("play")}</button></div>`;
 }
 function listCard(p){return `<div class="library-item" onclick="go('playlist',${p.id})"><div class="lib-icon">♫</div><div><b>${esc(p.name)}</b><small>Плейлист</small></div></div>`}
 async function renderLibrary(){
