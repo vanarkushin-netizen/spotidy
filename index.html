@@ -1243,55 +1243,59 @@ async function apiFile(path){
 }
 async function syncCloudTracks(){
  if(!user?.cloudId)return;
- const remote=await apiRequest("/api/tracks");
- const local=await all("tracks");
+ const recentRequest=await apiRequest("/api/catalog?limit=60&offset=0");
+ const ownItems=[];
+ let offset=0,ownTotal=0;
+ do{
+  const page=await apiRequest("/api/catalog?limit=60&offset="+offset+"&mine=true");
+  ownItems.push(...(page.items||[]));ownTotal=Number(page.total)||0;
+  offset+=(page.items||[]).length;
+  if(!page.items?.length)break;
+ }while(offset<ownTotal&&offset<6000);
+ const remoteMap=new Map();
+ for(const item of [...(recentRequest.items||[]),...ownItems])remoteMap.set(item.id,item);
+ const remote=[...remoteMap.values()];
+ const local=await all("tracks"),byCloud=new Map(local.filter(t=>t.cloudId).map(t=>[t.cloudId,t]));
  const writes=[];
  for(const item of remote){
-  const coverUrl=item.cover_url?API_BASE+"/api/public/tracks/"+encodeURIComponent(item.id)+"/cover":null;
-  const existing=local.find(t=>t.cloudId===item.id);
+  const coverUrl=item.cover_url?API_BASE+item.cover_url:null;
+  const existing=byCloud.get(item.id);
   if(existing){
    existing.owner=item.owner_id===user.cloudId?user.id:null;
    existing.ownerName=item.owner_name||"Пользователь Spotidy";
    existing.title=item.title;existing.artist=item.artist;existing.album=item.album||"";
    existing.genre=item.genre||"";existing.lyrics=item.lyrics||"";
    existing.duration=Number(item.duration)||0;existing.status="approved";
-   existing.remoteAudioUrl=API_BASE+"/api/public/tracks/"+encodeURIComponent(item.id)+"/audio";
+   existing.remoteAudioUrl=API_BASE+(item.audio_url||("/api/public/tracks/"+encodeURIComponent(item.id)+"/audio"));
    if(!(existing.cover instanceof Blob))existing.cover=coverUrl;
    writes.push(put("tracks",existing));
-   continue;
+  }else{
+   const track={
+    cloudId:item.id,owner:item.owner_id===user.cloudId?user.id:null,
+    ownerName:item.owner_name||"Пользователь Spotidy",title:item.title,artist:item.artist,
+    album:item.album||"",genre:item.genre||"",lyrics:item.lyrics||"",duration:Number(item.duration)||0,
+    file:null,remoteAudioUrl:API_BASE+(item.audio_url||("/api/public/tracks/"+encodeURIComponent(item.id)+"/audio")),
+    cover:coverUrl,status:"approved",created:Number(item.created||0)*1000
+   };
+   const id=await add("tracks",track);track.id=id;byCloud.set(item.id,track);
   }
-  const track={
-   cloudId:item.id,owner:item.owner_id===user.cloudId?user.id:null,
-   ownerName:item.owner_name||"Пользователь Spotidy",title:item.title,
-   artist:item.artist,album:item.album||"",genre:item.genre||"",
-   lyrics:item.lyrics||"",duration:Number(item.duration)||0,
-   file:null,remoteAudioUrl:API_BASE+"/api/public/tracks/"+encodeURIComponent(item.id)+"/audio",cover:coverUrl,
-   status:"approved",created:Number(item.created||0)*1000
-  };
-  writes.push(add("tracks",track));
  }
  await Promise.all(writes);
- const remoteIds=new Set(remote.map(x=>x.id));
- const stale=local.filter(t=>t.cloudId&&!remoteIds.has(t.cloudId));
- if(stale.length){
-  const removed=new Set(stale.map(t=>t.id));
-  await Promise.all(stale.map(t=>del("tracks",t.id)));
-  user.favorites=(user.favorites||[]).filter(id=>!removed.has(id));
-  history=history.filter(id=>!removed.has(id));
-  await put("users",user);
-  const playlists=await all("playlists");
-  const playlistWrites=[];
-  for(const p of playlists){
-   const before=p.trackIds||[];
-   p.trackIds=before.filter(id=>!removed.has(id));
-   if(p.trackIds.length!==before.length){
-    playlistWrites.push(put("playlists",p));
-    if(p.cloudId)playlistWrites.push(syncOnePlaylist(p));
-   }
+
+ // Keep offline files, personal uploads, favorites, history and playlist tracks.
+ // Other cached community metadata outside the current catalog window can be discarded.
+ const playlists=await all("playlists");
+ const keepIds=new Set([...(user.favorites||[]),...(history||[])]);
+ playlists.forEach(p=>(p.trackIds||[]).forEach(id=>keepIds.add(id)));
+ const keepCloudIds=new Set();
+ local.forEach(t=>{
+  if(keepIds.has(t.id)||t.owner===user.id||t.file instanceof Blob||t.offlineAudio instanceof Blob){
+   if(t.cloudId)keepCloudIds.add(t.cloudId);
   }
-  await Promise.all(playlistWrites);
-  await saveCloudLibrary();
- }
+ });
+ const activeCloudIds=new Set(remote.map(x=>x.id));
+ const stale=local.filter(t=>t.cloudId&&!activeCloudIds.has(t.cloudId)&&!keepCloudIds.has(t.cloudId)&&t.owner!==user.id&&!(t.file instanceof Blob)&&!(t.offlineAudio instanceof Blob));
+ await Promise.all(stale.map(t=>del("tracks",t.id)));
 }
 
 async function cloudPlaylistPayload(playlist){
@@ -1308,10 +1312,17 @@ async function syncOnePlaylist(playlist){
 }
 async function syncCloudPlaylists(){
  if(!user?.cloudId)return;
- const remote=await apiRequest("/api/playlists"),local=await all("playlists"),localTracks=await all("tracks");
+ const remote=await apiRequest("/api/playlists"),visible=remote.filter(x=>x.owner_id===user.cloudId||(x.collaborators||[]).includes(user.cloudId));
+ const requested=[...new Set(visible.flatMap(x=>x.track_ids||[]))];
+ for(let i=0;i<requested.length;i+=150){
+  const batch=requested.slice(i,i+150);
+  const result=await apiRequest("/api/tracks/lookup?ids="+encodeURIComponent(batch.join(",")));
+  await localizeCatalogItems(result.items||[]);
+ }
+ const local=await all("playlists"),localTracks=await all("tracks");
  const trackMap=new Map(localTracks.filter(t=>t.cloudId).map(t=>[t.cloudId,t.id]));
- const visibleShared=new Set(remote.filter(x=>x.owner_id===user.cloudId||(x.collaborators||[]).includes(user.cloudId)).map(x=>x.id));
- for(const item of remote.filter(x=>x.owner_id===user.cloudId||(x.collaborators||[]).includes(user.cloudId))){
+ const visibleShared=new Set(visible.map(x=>x.id));
+ for(const item of visible){
   const trackIds=(item.track_ids||[]).map(id=>trackMap.get(id)).filter(id=>id!==undefined);
   const old=local.find(p=>p.cloudId===item.id),isCollaborator=item.owner_id!==user.cloudId;
   const playlist={...(old||{}),cloudId:item.id,owner:isCollaborator?("shared:"+item.owner_id):user.id,
@@ -1320,9 +1331,7 @@ async function syncCloudPlaylists(){
    folder:item.folder||"",trackIds,created:(item.created||0)*1000};
   if(old){playlist.id=old.id;await put("playlists",playlist)}else playlist.id=await add("playlists",playlist);
  }
- for(const stale of local.filter(p=>p.isCollaborator&&p.cloudId&&!visibleShared.has(p.cloudId))){
-  await del("playlists",stale.id);
- }
+ for(const stale of local.filter(p=>p.isCollaborator&&p.cloudId&&!visibleShared.has(p.cloudId)))await del("playlists",stale.id);
  for(const playlist of local.filter(p=>p.owner===user.id&&!p.cloudId)){
   try{await syncOnePlaylist(playlist)}catch(e){console.warn("Не удалось перенести плейлист",e)}
  }
@@ -1344,7 +1353,14 @@ function queueCloudLibrarySave(){
 }
 async function syncCloudLibrary(){
  if(!user?.cloudId)return;
- const remote=await apiRequest("/api/me/library"),localTracks=await all("tracks");
+ const remote=await apiRequest("/api/me/library");
+ const known=await all("tracks"),knownIds=new Set(known.filter(t=>t.cloudId).map(t=>t.cloudId));
+ const missing=[...new Set([...(remote.favorite_ids||[]),...(remote.history_ids||[])])].filter(id=>!knownIds.has(id));
+ for(let i=0;i<missing.length;i+=150){
+  const result=await apiRequest("/api/tracks/lookup?ids="+encodeURIComponent(missing.slice(i,i+150).join(",")));
+  await localizeCatalogItems(result.items||[]);
+ }
+ const localTracks=await all("tracks");
  const byCloudId=new Map(localTracks.filter(t=>t.cloudId).map(t=>[t.cloudId,t.id]));
  const existingFavorites=user.favorites||[];
  const mappedFavorites=(remote.favorite_ids||[]).map(id=>byCloudId.get(id)).filter(id=>id!==undefined);
@@ -1450,7 +1466,8 @@ async function enter(){
   const results=await Promise.allSettled([syncCloudTracksOnce(),refreshUser(false)]);
   if(user?.id!==sessionId)return;
   if(results[0].status==="fulfilled"){
-   await Promise.allSettled([syncCloudPlaylists(),syncCloudLibrary()]);
+   await syncCloudPlaylists().catch(e=>console.warn("Плейлисты пока не синхронизированы:",e));
+   await syncCloudLibrary().catch(e=>console.warn("Медиатека пока не синхронизирована:",e));
    if(user?.id!==sessionId)return;
    await renderLibrary();
    const activePage=page,activeArg=currentPageArg;
@@ -1552,12 +1569,6 @@ async function go(p,arg,record=true){
  await render(p,arg);
  if(navVersion!==viewSequence)return;
  applyIcons();
- if(p==="catalog"||p==="library"){
-  syncCloudTracksOnce().then(async()=>{
-   if(user?.id!==userId||page!==p||currentPageArg!==arg)return;
-   await render(p,arg);if(navVersion===viewSequence)applyIcons();
-  }).catch(e=>console.warn("Каталог пока не обновлён:",e));
- }
 }
 async function goBack(){let x=backStack.pop();if(!x)return toast("Нет предыдущей страницы");forwardStack.push({page,arg:currentPageArg});await go(x.page,x.arg,false)}
 async function goForward(){let x=forwardStack.pop();if(!x)return toast("Нет следующей страницы");backStack.push({page,arg:currentPageArg});await go(x.page,x.arg,false)}
