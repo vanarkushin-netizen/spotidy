@@ -888,7 +888,7 @@ def get_blend(username: str, u=Depends(current_user)):
         friend_library = conn.execute("SELECT favorite_ids,history_ids FROM user_library WHERE user_id=%s", (friend["id"],)).fetchone()
         rows = conn.execute(
             """SELECT t.id,t.title,t.artist,t.album,t.genre,t.lyrics,t.duration,t.created,
-                      t.cover_data IS NOT NULL AS has_cover,u.username AS owner_name,t.owner_id
+                      t.cover_data IS NOT NULL AS has_cover,COALESCE(NULLIF(u.artist_name,''),'Исполнитель') AS owner_name,u.verified AS owner_verified,t.owner_id
                FROM tracks t JOIN users u ON u.id=t.owner_id
                WHERE t.approved=TRUE ORDER BY t.created DESC LIMIT 500"""
         ).fetchall()
@@ -1194,7 +1194,7 @@ def lookup_tracks(ids: str = "", u=Depends(current_user)):
         return {"items":[]}
     with db_conn() as conn:
         rows = conn.execute(
-            """SELECT t.*,u.username AS owner_name FROM tracks t
+            """SELECT t.*,COALESCE(NULLIF(u.artist_name,''),'Исполнитель') AS owner_name,u.verified AS owner_verified FROM tracks t
                JOIN users u ON u.id=t.owner_id
                WHERE t.approved=TRUE AND t.id=ANY(%s)""",
             (requested,)
@@ -1212,7 +1212,7 @@ def discover_for_user(hour: int = 12, u=Depends(current_user)):
             (u["id"],)
         ).fetchone()
         rows = conn.execute(
-            """SELECT t.*,u.username AS owner_name FROM tracks t
+            """SELECT t.*,COALESCE(NULLIF(u.artist_name,''),'Исполнитель') AS owner_name,u.verified AS owner_verified FROM tracks t
                JOIN users u ON u.id=t.owner_id
                WHERE t.approved=TRUE ORDER BY t.created DESC LIMIT 320"""
         ).fetchall()
@@ -1513,7 +1513,7 @@ def owner_decide_artist_verification(request_id: str, body: ArtistVerificationDe
 @app.get("/api/follows")
 def list_follows(u=Depends(current_user)):
     with db_conn() as conn:
-        rows=conn.execute("""SELECT users.id,users.username,users.artist_name,users.avatar,
+        rows=conn.execute("""SELECT users.id,COALESCE(NULLIF(users.artist_name,''),'Исполнитель') AS artist_name,users.avatar,users.verified,
             artist_follows.created FROM artist_follows JOIN users ON users.id=artist_follows.artist_id
             WHERE artist_follows.follower_id=%s ORDER BY artist_follows.created DESC""",(u["id"],)).fetchall()
     return [dict(x) for x in rows]
@@ -1578,7 +1578,7 @@ def friends_activity(u=Depends(current_user)):
 @app.get("/api/share/track/{track_id}")
 def share_track(track_id: str):
     with db_conn() as conn:
-        x=conn.execute("""SELECT tracks.*,users.username AS owner_name FROM tracks
+        x=conn.execute("""SELECT tracks.*,COALESCE(NULLIF(users.artist_name,''),'Исполнитель') AS owner_name,users.verified AS owner_verified FROM tracks
             JOIN users ON users.id=tracks.owner_id WHERE tracks.id=%s AND tracks.approved=TRUE""",(track_id,)).fetchone()
     if not x: raise HTTPException(404,"Трек не найден")
     return {"id":x["id"],"title":x["title"],"artist":x["artist"],"album":x["album"],
@@ -1593,7 +1593,7 @@ def share_playlist(playlist_id: str):
             JOIN users ON users.id=playlists.owner_id WHERE playlists.id=%s AND playlists.public=TRUE""",(playlist_id,)).fetchone()
         if not p: raise HTTPException(404,"Публичный плейлист не найден")
         ids=list(p["track_ids"] or [])
-        rows=conn.execute("""SELECT tracks.*,users.username AS owner_name FROM tracks
+        rows=conn.execute("""SELECT tracks.*,COALESCE(NULLIF(users.artist_name,''),'Исполнитель') AS owner_name,users.verified AS owner_verified FROM tracks
             JOIN users ON users.id=tracks.owner_id WHERE tracks.id=ANY(%s) AND tracks.approved=TRUE""",(ids,)).fetchall()
     by_id={x["id"]:x for x in rows}
     return {"id":p["id"],"name":p["name"],"description":p["description"],"owner_name":p["owner_name"],
