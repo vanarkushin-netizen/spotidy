@@ -890,6 +890,70 @@ h2{font-size:21px;font-weight:740;letter-spacing:-.4px}
 
 .mobile-player-menu{display:none}
 @media(max-width:850px){.mobile-player-menu{display:inline-flex;width:27px;height:27px;min-width:27px;min-height:27px}.mobile-player-menu .svg-ico{width:14px;height:14px}}
+
+/* Spotidy owner console and listening analytics */
+.admin-wrap{max-width:1500px;margin:0 auto}
+.admin-hero{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;padding:24px;border:1px solid #ffffff18;border-radius:16px;background:radial-gradient(circle at 85% 15%,#315d3d 0,#203528 35%,#151b17 78%);margin-bottom:18px}
+.admin-hero h1{font-size:clamp(28px,4vw,40px);margin:8px 0}
+.admin-hero p{margin:0;color:#d0dfd3}
+.admin-live{display:inline-flex;align-items:center;gap:8px;color:#a8efbd;font-size:10px;font-weight:900;letter-spacing:1.5px}
+.admin-live:before{content:"";width:8px;height:8px;border-radius:50%;background:#1ed760;box-shadow:0 0 12px #1ed760}
+.admin-tabs{display:flex;gap:7px;overflow:auto;padding:5px 0 14px;scrollbar-width:thin}
+.admin-tab{background:#ffffff0b;border:1px solid #ffffff15;color:#c7c7c7;padding:10px 15px;border-radius:9px;white-space:nowrap;font-weight:700}
+.admin-tab:hover,.admin-tab.active{background:#1ed76018;border-color:#1ed76070;color:#fff}
+.admin-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:15px 0}
+.admin-stat{background:linear-gradient(145deg,#202720,#171a17);border:1px solid #ffffff12;border-radius:12px;padding:17px;min-width:0}
+.admin-stat small{display:block;color:#a8b2aa;font-size:10px;letter-spacing:.8px;text-transform:uppercase}
+.admin-stat strong{display:block;font-size:clamp(24px,3vw,34px);margin:10px 0 5px}
+.admin-stat span{font-size:12px;color:#9da79f}
+.admin-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(270px,.8fr);gap:14px}
+.admin-panel{background:#ffffff08;border:1px solid #ffffff12;border-radius:12px;padding:18px;margin:13px 0;min-width:0}
+.admin-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.admin-panel-head h2{font-size:17px}
+.admin-chart{height:145px;display:flex;align-items:flex-end;gap:10px;padding:12px 4px 0}
+.admin-chart-col{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:7px}
+.admin-chart-bar{width:min(100%,36px);min-height:4px;background:linear-gradient(180deg,#67ee93,#1b9f4d);border-radius:7px 7px 2px 2px}
+.admin-chart-col small{font-size:10px;color:#929b94;white-space:nowrap}
+.admin-rank-row,.admin-log-row{display:flex;align-items:center;gap:11px;padding:11px 0;border-bottom:1px solid #ffffff10}
+.admin-rank-row:last-child,.admin-log-row:last-child{border-bottom:0}
+.admin-rank-num{width:28px;height:28px;border-radius:8px;background:#1ed76018;color:#8ef0ad;display:grid;place-items:center;font-weight:800;flex:0 0 28px}
+.admin-rank-row>div:nth-child(2),.admin-log-main{flex:1;min-width:0}
+.admin-rank-row small,.admin-log-row small{display:block;color:#9ea69f;margin-top:4px}
+.admin-search{width:min(100%,420px);height:42px;background:#222;border:1px solid #393939;color:#fff;border-radius:9px;padding:0 13px;outline:none}
+.admin-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:15px 0}
+.admin-list{display:flex;flex-direction:column;gap:8px}
+.admin-row{display:flex;align-items:center;gap:12px;padding:13px;background:#ffffff08;border:1px solid #ffffff0d;border-radius:10px;min-width:0}
+.admin-row:hover{background:#ffffff0d}
+.admin-row-main{flex:1;min-width:0}
+.admin-row-main b{display:block;overflow-wrap:anywhere}
+.admin-row-main small{display:block;color:#9da69f;margin-top:5px;line-height:1.45}
+.admin-row-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.admin-row-actions button{font-size:11px;padding:8px 11px}
+.admin-pill{display:inline-flex;align-items:center;gap:5px;border-radius:20px;padding:5px 9px;font-size:10px;font-weight:800;background:#ffffff12;color:#c7cec9;white-space:nowrap}
+.admin-pill.good{background:#1ed7601c;color:#8aefa8}
+.admin-pill.warn{background:#d8a43a20;color:#f2ce7c}
+.admin-pill.bad{background:#a83d3d25;color:#ffaaaa}
+.admin-empty{padding:25px;text-align:center;color:#98a199;background:#ffffff05;border:1px dashed #ffffff20;border-radius:10px}
+.admin-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.admin-control{background:#242424;color:#fff;border:1px solid #454545;border-radius:8px;padding:11px;width:100%;outline:none}
+.admin-public-notices{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:15px 0 22px}
+.admin-public-notice{padding:15px 17px;border-radius:11px;border:1px solid #477353;background:linear-gradient(120deg,#1d3526,#17251b)}
+.admin-public-notice span{display:block;color:#7fe69b;font-size:9px;font-weight:800;letter-spacing:1.2px;margin-bottom:7px}
+.admin-public-notice b{font-size:15px}
+.admin-public-notice p{margin:7px 0 0;color:#c0d0c3;line-height:1.5;overflow-wrap:anywhere}
+.admin-setting-line{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 0;border-bottom:1px solid #ffffff12}
+.admin-setting-line:last-child{border-bottom:0}
+.admin-switch{width:46px;height:25px;accent-color:#1ed760;cursor:pointer}
+.admin-note{color:#9ba69e;font-size:12px;line-height:1.5}
+.admin-audio-box{background:#181818;border:1px solid #444;border-radius:13px;padding:19px;width:min(560px,100%)}
+.admin-audio-box audio{width:100%;margin:12px 0}
+.artist-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:550px;margin:20px 0}
+.artist-stat{background:#ffffff0b;border:1px solid #ffffff12;border-radius:12px;padding:17px}
+.artist-stat strong{display:block;font-size:26px;margin:7px 0}
+.artist-stat span{color:#a7a7a7;font-size:12px}
+@media(max-width:950px){.admin-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-grid{grid-template-columns:1fr}}
+@media(max-width:600px){.admin-hero{align-items:flex-start;flex-direction:column;padding:19px}.admin-stats{gap:8px}.admin-stat{padding:13px}.admin-row{align-items:flex-start;flex-wrap:wrap}.admin-row-actions{width:100%;justify-content:flex-start}.admin-form-grid{grid-template-columns:1fr}.admin-panel{padding:13px}.artist-stats{gap:8px}}
+
 </style>
 </head>
 <body>
@@ -1639,15 +1703,7 @@ async function render(p,arg){
   let list=ts.filter(t=>t.owner===a.id);
   c.innerHTML=`<div class="profile-head" style="margin:0 0 25px"><div class="cover" style="width:140px">${imageHTML(a.avatar)}</div><div><p class="sub">ИСПОЛНИТЕЛЬ</p><h1>${esc(a.artistName||a.username)}</h1><p class="sub">${esc(a.artistBio)}</p></div></div><h2>Музыка</h2><div class="tracks">${list.map((t,i)=>trackHTML(t,i)).join("")||empty("Нет треков","")}</div>`;
  }else if(p==="admin"){
-  if(user.role!=="admin")return c.innerHTML=empty("Нет доступа","");
-  let overview;
-  try{overview=await apiRequest("/api/admin/overview")}
-  catch(e){return c.innerHTML=empty("Не удалось открыть админ-панель",esc(e.message))}
-  let us=overview.users||[],allT=overview.tracks||[];
-  c.innerHTML=`<h1>Админ-панель</h1><p class="sub">Серверное управление аккаунтами и музыкой Spotidy.</p>
-   <div class="cards"><div class="panel"><h2>${us.length}</h2>Пользователи</div><div class="panel"><h2>${allT.length}</h2>Треки</div><div class="panel"><h2>${us.filter(x=>x.premium).length}</h2>Premium</div></div>
-   <div class="section-head"><h2>Музыка</h2></div><div class="tracks">${allT.map(t=>`<div class="track"><span>♫</span><div class="track-info"><b>${esc(t.title)}</b><small>${esc(t.artist)} · ${esc(t.owner_name)} · ${t.approved?"Опубликован":"Ожидает проверки"}</small></div>${!t.approved?`<button class="btn" onclick="approve(${JSON.stringify(t.id)})">Одобрить</button>`:""}<button class="danger" onclick="adminDelete(${JSON.stringify(t.id)})">Удалить</button></div>`).join("")||empty("Нет треков","")}</div>
-   <div class="section-head"><h2>Пользователи</h2></div><div class="tracks">${us.map(u=>`<div class="track"><span class="avatar">${esc(u.username[0])}</span><div class="track-info"><b>${esc(u.username)}</b><small>${esc(u.role)} · ${u.premium?"Premium":"Free"} · ${u.blocked?"Заблокирован":"Активен"}</small></div>${u.id!==user.cloudId?`<button class="btn2" onclick="grantPremium(${JSON.stringify(u.id)})">${u.premium?"Снять Premium":"Выдать Premium"}</button><button class="danger" onclick="blockUser(${JSON.stringify(u.id)})">${u.blocked?"Разблокировать":"Блокировать"}</button>`:"Ты"}</div>`).join("")}</div>`;
+  await renderAdminPanel();
  }else if(p==="albums"){
   let albums=await all("albums");
   c.innerHTML=`<h1>Альбомы</h1><div class="cards">${albums.map(a=>`<div class="card" onclick="go('album',${a.id})"><div class="cover">${imageHTML(a.cover)}</div><b>${esc(a.name)}</b><small>${esc(a.artist)}</small></div>`).join("")||empty("Нет альбомов","Укажи название альбома при добавлении трека.")}</div>`;
@@ -1785,6 +1841,142 @@ async function renderHomeDashboard(ts){
   '<div class="section-head"><div><h2>Твои плейлисты</h2><p class="sub">Продолжай собирать свою коллекцию.</p></div><button onclick="go(&quot;playlists&quot;)">Все плейлисты</button></div>'+
   '<div class="cards">'+playlists.slice(0,6).map(p=>'<div class="card" onclick="go(&quot;playlist&quot;,'+p.id+')"><div class="cover">'+svgIcon("playlist")+'</div><b>'+esc(p.name)+'</b><small>'+(p.trackIds||[]).length+' треков</small></div>').join("")+(playlists.length?'':empty("Плейлистов пока нет","Нажми «Новый плейлист», чтобы создать первый."))+'</div>';
 }
+
+async function renderAdminPanel(){
+ if(user?.role!=="admin"){ $("content").innerHTML=empty("Нет доступа","Эта панель доступна только владельцу Spotidy.");return}
+ const c=$("content");
+ c.innerHTML='<div class="page-loading">'+svgIcon("settings")+' Загружаем центр управления…</div>';
+ try{
+  const results=await Promise.all([
+   apiRequest("/api/admin/overview"),
+   apiRequest("/api/admin/announcements"),
+   apiRequest("/api/admin/settings"),
+   apiRequest("/api/admin/activity?limit=100")
+  ]);
+  window.spotidyAdminCache={overview:results[0],announcements:results[1],settings:results[2],activity:results[3]};
+  adminPaint();
+ }catch(e){c.innerHTML=empty("Не удалось открыть админ-панель",esc(e.message))}
+}
+function adminPaint(){
+ const c=$("content"),tab=window.spotidyAdminTab||"overview";
+ const tabs=[["overview","Обзор"],["moderation","Модерация"],["users","Пользователи"],["stats","Прослушивания"],["announcements","Объявления"],["activity","Журнал"],["settings","Настройки"]];
+ c.innerHTML='<div class="admin-wrap"><header class="admin-hero"><div><span class="admin-live">OWNER CONTROL CENTER</span><h1>Центр управления</h1><p>Статистика, модерация, аккаунты и настройки Spotidy.</p></div><div class="row"><button class="btn2" onclick="adminExportCSV()">Экспорт CSV</button><button class="btn" onclick="renderAdminPanel()">↻ Обновить</button></div></header><nav class="admin-tabs">'+tabs.map(x=>'<button class="admin-tab '+(tab===x[0]?'active':'')+'" onclick="adminSelectTab(\\''+x[0]+'\\')">'+x[1]+'</button>').join("")+'</nav><section id="adminSection">'+adminRenderSection(tab)+'</section></div>';
+}
+async function adminSelectTab(tab){window.spotidyAdminTab=tab;adminPaint()}
+function adminRenderSection(tab){
+ const d=window.spotidyAdminCache||{},o=d.overview||{},s=o.stats||{},tracks=o.tracks||[],users=o.users||[];
+ if(tab==="moderation")return adminRenderModeration();
+ if(tab==="users")return adminRenderUsers();
+ if(tab==="stats")return adminRenderStats();
+ if(tab==="announcements")return adminRenderAnnouncements();
+ if(tab==="activity")return adminRenderActivity();
+ if(tab==="settings")return adminRenderSettings();
+ const cards=[
+  ["Аккаунты",s.users_total||0,"+"+(s.users_today||0)+" сегодня"],
+  ["Треки всего",s.tracks_total||0,(s.tracks_approved||0)+" опубликовано"],
+  ["На модерации",s.tracks_pending||0,(s.tracks_rejected||0)+" отклонено"],
+  ["Прослушивания",s.plays_total||0,"Сумма по опубликованным трекам"],
+  ["Плейлисты",s.playlists_total||0,"Созданы пользователями"],
+  ["Сообщения",s.messages_total||0,"Всего в системе"],
+  ["Jam-комнаты",s.rooms_active||0,"Сейчас активны"],
+  ["База данных",Number(s.storage_mb||0).toLocaleString("ru-RU")+" МБ","Размер PostgreSQL"]
+ ];
+ const week=o.weekly||[],max=Math.max(1,...week.map(x=>Number(x.total)||0));
+ const pending=tracks.filter(t=>(t.review_status|| (t.approved?"approved":"pending"))==="pending").slice(0,5);
+ const top=tracks.filter(t=>t.approved).slice().sort((a,b)=>(Number(b.play_count)||0)-(Number(a.play_count)||0)).slice(0,5);
+ return '<div class="admin-stats">'+cards.map(x=>'<article class="admin-stat"><small>'+x[0]+'</small><strong>'+Number(x[1]).toLocaleString("ru-RU")+'</strong><span>'+x[2]+'</span></article>').join("")+'</div>'+
+  '<div class="admin-grid"><div class="admin-panel"><div class="admin-panel-head"><h2>Регистрации за неделю</h2><span class="admin-pill good">7 дней</span></div><div class="admin-chart">'+week.map(x=>'<div class="admin-chart-col"><span class="admin-note">'+(Number(x.total)||0)+'</span><div class="admin-chart-bar" style="height:'+Math.max(4,Math.round((Number(x.total)||0)/max*92))+'px"></div><small>'+esc(String(x.day||"").slice(5))+'</small></div>').join("")+'</div><p class="admin-note">Новые аккаунты по дням.</p></div>'+
+  '<div class="admin-panel"><div class="admin-panel-head"><h2>Топ треков</h2><button class="btn2" onclick="adminSelectTab(\\'stats\\')">Все</button></div>'+(top.length?top.map((t,i)=>'<div class="admin-rank-row"><span class="admin-rank-num">'+(i+1)+'</span><div><b>'+esc(t.title)+'</b><small>'+esc(t.artist)+'</small></div><strong>'+Number(t.play_count||0).toLocaleString("ru-RU")+'</strong></div>').join(""):'<div class="admin-empty">Пока нет прослушиваний.</div>')+'</div></div>'+
+  '<div class="admin-panel"><div class="admin-panel-head"><h2>Новая очередь модерации</h2><button class="btn2" onclick="adminSelectTab(\\'moderation\\')">Вся очередь</button></div>'+(pending.length?'<div class="admin-list">'+pending.map(t=>'<div class="admin-row"><div class="admin-row-main"><b>'+esc(t.title)+'</b><small>'+esc(t.artist)+' · '+esc(t.owner_name)+'</small></div><div class="admin-row-actions"><button class="btn2" onclick="adminPreviewTrack('+JSON.stringify(t.id)+')">▶ Слушать</button><button class="btn" onclick="adminSetTrackStatus('+JSON.stringify(t.id)+',true)">Одобрить</button><button class="danger" onclick="adminSetTrackStatus('+JSON.stringify(t.id)+',false)">Отклонить</button></div></div>').join("")+'</div>':'<div class="admin-empty">Очередь пуста. Новых треков на проверке нет.</div>')+'</div>'+
+  '<div class="admin-grid"><div class="admin-panel"><div class="admin-panel-head"><h2>Регистрация</h2><span class="admin-pill '+(d.settings?.registrations_open?'good':'warn')+'">'+(d.settings?.registrations_open?'Открыта':'Закрыта')+'</span></div><p class="admin-note">Можно быстро закрыть регистрацию, не выключая весь сайт.</p><button class="btn2" onclick="adminSelectTab(\\'settings\\')">Управлять настройками</button></div><div class="admin-panel"><div class="admin-panel-head"><h2>Быстрые действия</h2></div><div class="row"><button class="btn2" onclick="adminSelectTab(\\'users\\')">Аккаунты</button><button class="btn2" onclick="adminSelectTab(\\'announcements\\')">Объявление</button></div></div></div>';
+}
+function adminRenderModeration(){
+ const tracks=window.spotidyAdminCache?.overview?.tracks||[];
+ const pending=tracks.filter(t=>(t.review_status||(t.approved?"approved":"pending"))==="pending");
+ const rejected=tracks.filter(t=>t.review_status==="rejected");
+ const approved=tracks.filter(t=>t.approved);
+ return '<div class="admin-toolbar"><div><h2>Очередь модерации</h2><p class="sub">Прослушай каждую загрузку, затем одобри или отклони её.</p></div><div class="row"><span class="admin-pill warn">На проверке: '+pending.length+'</span><span class="admin-pill good">Опубликовано: '+approved.length+'</span><span class="admin-pill bad">Отклонено: '+rejected.length+'</span></div></div>'+
+  (pending.length?'<div class="admin-list">'+pending.map(t=>'<article class="admin-row"><div class="admin-row-main"><b>'+esc(t.title)+' — '+esc(t.artist)+'</b><small>Автор: '+esc(t.owner_name)+' · Загружен: '+adminDate(t.created)+' · Прослушиваний: '+Number(t.play_count||0)+'</small><small>'+esc(t.album||"Без альбома")+' · '+esc(t.genre||"Жанр не указан")+'</small></div><div class="admin-row-actions"><button class="btn2" onclick="adminPreviewTrack('+JSON.stringify(t.id)+')">▶ Прослушать</button><button class="btn" onclick="adminSetTrackStatus('+JSON.stringify(t.id)+',true)">✓ Одобрить</button><button class="danger" onclick="adminSetTrackStatus('+JSON.stringify(t.id)+',false)">Отклонить</button></div></article>').join("")+'</div>':'<div class="admin-empty">Новых треков нет. Когда пользователи загрузят музыку, она появится здесь.</div>')+
+  '<div class="admin-panel"><div class="admin-panel-head"><h2>Последние решения</h2></div><div class="admin-list">'+tracks.filter(t=>t.review_status==="rejected"||t.approved).slice(0,12).map(t=>'<div class="admin-row"><div class="admin-row-main"><b>'+esc(t.title)+' — '+esc(t.artist)+'</b><small>'+esc(t.owner_name)+' · '+adminDate(t.created)+'</small></div><span class="admin-pill '+(t.approved?'good':'bad')+'">'+(t.approved?'Одобрено':'Отклонено')+'</span><div class="admin-row-actions">'+(t.approved?'<button class="btn2" onclick="adminPreviewTrack('+JSON.stringify(t.id)+')">Слушать</button>':'<button class="btn2" onclick="adminSetTrackStatus('+JSON.stringify(t.id)+',true)">Одобрить повторно</button>')+'</div></div>').join("")+'</div></div>';
+}
+async function adminPreviewTrack(id){
+ try{
+  adminClosePreview();
+  const blob=await apiFile("/api/admin/tracks/"+encodeURIComponent(id)+"/preview");
+  const url=URL.createObjectURL(blob);
+  const t=(window.spotidyAdminCache?.overview?.tracks||[]).find(x=>x.id===id);
+  const modal=document.createElement("div");modal.className="modal-bg";modal.id="adminPreviewModal";
+  modal.innerHTML='<div class="admin-audio-box"><div class="admin-panel-head"><div><small class="admin-live">MODERATION PREVIEW</small><h2>'+esc(t?.title||"Предпрослушивание")+'</h2><p class="sub">'+esc(t?.artist||"")+' · '+esc(t?.owner_name||"")+'</p></div><button class="icon" onclick="adminClosePreview()">✕</button></div><audio controls autoplay src="'+url+'"></audio><p class="admin-note">Эта запись доступна для проверки только владельцу Spotidy.</p></div>';
+  modal.dataset.audioUrl=url;modal.addEventListener("click",e=>{if(e.target===modal)adminClosePreview()});
+  document.body.appendChild(modal);
+ }catch(e){toast("Не удалось открыть аудио: "+e.message)}
+}
+function adminClosePreview(){
+ const modal=$("adminPreviewModal");if(!modal)return;
+ const player=modal.querySelector("audio");if(player)player.pause();
+ if(modal.dataset.audioUrl)URL.revokeObjectURL(modal.dataset.audioUrl);
+ modal.remove();
+}
+async function adminSetTrackStatus(id,approved){
+ let note="";
+ if(!approved){note=prompt("Причина отказа (её увидит автор):","Не соответствует правилам Spotidy") ;if(note===null)return;note=note.trim()}
+ try{
+  await apiRequest("/api/admin/tracks/"+encodeURIComponent(id),{method:"PUT",body:JSON.stringify({approved,note})});
+  toast(approved?"Трек одобрен и опубликован.":"Трек отклонён. Автор увидит причину в медиатеке.");
+  await renderAdminPanel();
+ }catch(e){toast("Не удалось сохранить решение: "+e.message)}
+}
+function adminRenderUsers(query){
+ const users=window.spotidyAdminCache?.overview?.users||[];
+ const q=String(query||"").toLowerCase().trim();
+ const list=users.filter(u=>(u.username+" "+u.id).toLowerCase().includes(q));
+ return '<div class="admin-toolbar"><div><h2>Пользователи</h2><p class="sub">'+list.length+' из '+users.length+' аккаунтов</p></div><input class="admin-search" id="adminUserSearch" placeholder="Поиск по нику или ID…" value="'+esc(query||"")+'" oninput="adminFilterUsers(this.value)"></div><div class="admin-list" id="adminUserList">'+list.map(u=>'<article class="admin-row"><div class="avatar">'+esc((u.username||"?").slice(0,1).toUpperCase())+'</div><div class="admin-row-main"><b>'+esc(u.username)+' '+(u.role==="owner"?'<span class="admin-pill good">Владелец</span>':u.premium?'<span class="admin-pill warn">Premium</span>':'')+'</b><small>Создан: '+adminDate(u.created)+' · Треков: '+Number(u.track_count||0)+' · Плейлистов: '+Number(u.playlist_count||0)+'<br>ID: '+esc(u.id)+' · '+(u.blocked?'<span style="color:#ffaaaa">Заблокирован</span>':'<span style="color:#8aefa8">Активен</span>')+'</small></div><div class="admin-row-actions">'+(u.id!==user.cloudId?'<button class="btn2" onclick="grantPremium('+JSON.stringify(u.id)+')">'+(u.premium?"Снять Premium":"Выдать Premium")+'</button><button class="'+(u.blocked?"btn2":"danger")+'" onclick="blockUser('+JSON.stringify(u.id)+')">'+(u.blocked?"Разблокировать":"Блокировать")+'</button>':'<span class="admin-pill good">Это ты</span>')+'<button class="btn2" onclick="adminCopyId('+JSON.stringify(u.id)+')">Копировать ID</button></div></article>').join("")||(q?'<div class="admin-empty">Ничего не найдено.</div>':'<div class="admin-empty">Пользователей пока нет.</div>')+'</div>';
+}
+function adminFilterUsers(q){const box=$("adminUserList");if(!box)return;const users=window.spotidyAdminCache?.overview?.users||[];const n=String(q||"").toLowerCase().trim();const list=users.filter(u=>(u.username+" "+u.id).toLowerCase().includes(n));box.innerHTML=list.map(u=>'<article class="admin-row"><div class="avatar">'+esc((u.username||"?").slice(0,1).toUpperCase())+'</div><div class="admin-row-main"><b>'+esc(u.username)+'</b><small>'+esc(u.id)+' · '+(u.blocked?"Заблокирован":"Активен")+' · '+(u.premium?"Premium":"Free")+'</small></div><div class="admin-row-actions">'+(u.id!==user.cloudId?'<button class="btn2" onclick="grantPremium('+JSON.stringify(u.id)+')">'+(u.premium?"Снять Premium":"Выдать Premium")+'</button><button class="danger" onclick="blockUser('+JSON.stringify(u.id)+')">'+(u.blocked?"Разблокировать":"Блокировать")+'</button>':'<span class="admin-pill good">Это ты</span>')+'</div></article>').join("")||(n?'<div class="admin-empty">Ничего не найдено.</div>':'<div class="admin-empty">Пользователей нет.</div>')}
+function adminRenderStats(){
+ const o=window.spotidyAdminCache?.overview||{},tracks=(o.tracks||[]).filter(t=>t.approved).slice().sort((a,b)=>(Number(b.play_count)||0)-(Number(a.play_count)||0));
+ const authors={};tracks.forEach(t=>{const key=t.owner_id||t.owner_name||"unknown";if(!authors[key])authors[key]={name:t.owner_name||"Автор",plays:0,count:0};authors[key].plays+=Number(t.play_count)||0;authors[key].count++});
+ const ranked=Object.values(authors).sort((a,b)=>b.plays-a.plays).slice(0,15);
+ return '<div class="admin-panel"><div class="admin-panel-head"><h2>Самые прослушиваемые треки</h2><span class="admin-pill good">'+tracks.length+' опубликовано</span></div>'+(tracks.length?tracks.slice(0,30).map((t,i)=>'<div class="admin-rank-row"><span class="admin-rank-num">'+(i+1)+'</span><div><b>'+esc(t.title)+' — '+esc(t.artist)+'</b><small>'+esc(t.owner_name)+' · '+adminDate(t.created)+'</small></div><strong>'+Number(t.play_count||0).toLocaleString("ru-RU")+'</strong></div>').join(""):'<div class="admin-empty">Прослушиваний пока нет.</div>')+'</div><div class="admin-panel"><div class="admin-panel-head"><h2>Авторы по прослушиваниям</h2></div>'+(ranked.length?ranked.map((a,i)=>'<div class="admin-rank-row"><span class="admin-rank-num">'+(i+1)+'</span><div><b>'+esc(a.name)+'</b><small>'+a.count+' опубликованных треков</small></div><strong>'+a.plays.toLocaleString("ru-RU")+'</strong></div>').join(""):'<div class="admin-empty">Пока нет авторов.</div>')+'</div>';
+}
+function adminRenderAnnouncements(){
+ const arr=window.spotidyAdminCache?.announcements||[];
+ return '<div class="admin-grid"><div class="admin-panel"><h2>Новое объявление</h2><div class="field"><label>Заголовок</label><input id="adminAnnouncementTitle" class="admin-control" maxlength="80" placeholder="Например: Обновление Spotidy"></div><div class="field"><label>Текст объявления</label><textarea id="adminAnnouncementBody" class="admin-control" maxlength="800" rows="5" placeholder="Сообщение, которое появится на главной у пользователей"></textarea></div><button class="btn" onclick="adminCreateAnnouncement()">Опубликовать</button></div><div class="admin-panel"><h2>Где показываются объявления</h2><p class="admin-note">Активные объявления появляются в верхней части главной страницы всех пользователей. Можно скрыть объявление и позже вернуть его.</p></div></div><div class="admin-panel"><div class="admin-panel-head"><h2>Опубликованные и сохранённые</h2><span class="admin-pill">'+arr.length+' всего</span></div><div class="admin-list">'+(arr.length?arr.map(a=>'<article class="admin-row"><div class="admin-row-main"><b>'+esc(a.title)+'</b><small>'+esc(a.body)+'<br>'+adminDate(a.created)+'</small></div><span class="admin-pill '+(a.active?"good":"warn")+'">'+(a.active?"Опубликовано":"Скрыто")+'</span><div class="admin-row-actions"><button class="btn2" onclick="adminToggleAnnouncement('+JSON.stringify(a.id)+','+(!a.active)+')">'+(a.active?"Скрыть":"Опубликовать")+'</button><button class="danger" onclick="adminDeleteAnnouncement('+JSON.stringify(a.id)+')">Удалить</button></div></article>').join(""):'<div class="admin-empty">Объявлений пока нет.</div>')+'</div></div>';
+}
+async function adminCreateAnnouncement(){
+ const title=$("adminAnnouncementTitle")?.value.trim(),body=$("adminAnnouncementBody")?.value.trim();
+ if(!title||!body)return toast("Заполни заголовок и текст объявления.");
+ try{await apiRequest("/api/admin/announcements",{method:"POST",body:JSON.stringify({title,body,active:true})});toast("Объявление опубликовано.");await renderAdminPanel()}catch(e){toast("Не удалось опубликовать объявление: "+e.message)}
+}
+async function adminToggleAnnouncement(id,active){
+ try{await apiRequest("/api/admin/announcements/"+encodeURIComponent(id),{method:"PUT",body:JSON.stringify({active})});await renderAdminPanel()}catch(e){toast(e.message)}
+}
+async function adminDeleteAnnouncement(id){
+ if(!confirm("Удалить объявление?"))return;
+ try{await apiRequest("/api/admin/announcements/"+encodeURIComponent(id),{method:"DELETE"});toast("Объявление удалено.");await renderAdminPanel()}catch(e){toast(e.message)}
+}
+function adminRenderActivity(){
+ const logs=window.spotidyAdminCache?.activity||[];
+ return '<div class="admin-panel"><div class="admin-panel-head"><div><h2>Журнал действий</h2><p class="sub">История решений модерации, изменений аккаунтов и настроек.</p></div><span class="admin-pill">'+logs.length+' записей</span></div>'+(logs.length?logs.map(x=>'<div class="admin-log-row"><span class="admin-rank-num">•</span><div class="admin-log-main"><b>'+esc(x.action)+'</b><small>'+esc(x.actor_name)+' · '+esc(x.target_type)+' · '+esc(x.details||x.target_id)+'</small></div><span class="admin-note">'+adminDate(x.created)+'</span></div>').join(""):'<div class="admin-empty">Журнал пока пуст.</div>')+'</div>';
+}
+function adminRenderSettings(){
+ const open=!!window.spotidyAdminCache?.settings?.registrations_open;
+ return '<div class="admin-panel"><div class="admin-panel-head"><h2>Настройки регистрации</h2><span class="admin-pill '+(open?"good":"warn")+'">'+(open?"Открыта":"Закрыта")+'</span></div><div class="admin-setting-line"><div><b>Разрешить новые аккаунты</b><p class="admin-note">Когда выключено, новые пользователи не смогут зарегистрироваться. Вход для существующих аккаунтов продолжит работать.</p></div><input id="adminRegistrationSwitch" class="admin-switch" type="checkbox" '+(open?"checked":"")+'></div><button class="btn" onclick="adminSaveSettings()">Сохранить настройки</button></div><div class="admin-panel admin-danger-zone"><h2>Важно</h2><p class="admin-note">Изменения применяются на сервере Spotidy. Не закрывай регистрацию, если хочешь, чтобы новые пользователи могли создавать аккаунты.</p></div>';
+}
+async function adminSaveSettings(){
+ const value=!!$("adminRegistrationSwitch")?.checked;
+ try{await apiRequest("/api/admin/settings",{method:"PUT",body:JSON.stringify({registrations_open:value})});toast(value?"Регистрация открыта.":"Регистрация закрыта.");await renderAdminPanel()}catch(e){toast("Не удалось сохранить: "+e.message)}
+}
+function adminDate(value){if(!value)return "—";return new Date(Number(value)*1000).toLocaleString("ru-RU",{dateStyle:"short",timeStyle:"short"})}
+function adminCopyId(id){GenUI.copy(String(id));toast("ID скопирован.")}
+function adminExportCSV(){
+ const users=window.spotidyAdminCache?.overview?.users||[];
+ const rows=[["username","id","role","premium","blocked","track_count","playlist_count","created"],...users.map(u=>[u.username,u.id,u.role,u.premium,u.blocked,u.track_count,u.playlist_count,u.created])];
+ const csv=rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(";")).join("\r\n");
+ const blob=new Blob(["\\ufeff"+csv],{type:"text/csv;charset=utf-8"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="spotidy-users.csv";a.click();URL.revokeObjectURL(url);
+}
+
 async function renderCatalogPage(append=false){
  const c=$("content"),offset=append?catalogOffset:0;
  if(!append){catalogOffset=0;catalogTotal=0;catalogItems=[];c.innerHTML='<div class="page-loading">'+svgIcon("waveform")+' Загружаем каталог…</div>'}
