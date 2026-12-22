@@ -45,6 +45,10 @@ def init_db():
             audio_data BYTEA NOT NULL, audio_type TEXT NOT NULL, cover_data BYTEA, cover_type TEXT,
             created BIGINT NOT NULL, approved BOOLEAN NOT NULL DEFAULT TRUE
         )""",
+        "ALTER TABLE tracks ADD COLUMN IF NOT EXISTS play_count BIGINT NOT NULL DEFAULT 0",
+        "ALTER TABLE tracks ADD COLUMN IF NOT EXISTS review_status TEXT NOT NULL DEFAULT 'approved'",
+        "ALTER TABLE tracks ADD COLUMN IF NOT EXISTS moderation_note TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE tracks ADD COLUMN IF NOT EXISTS reviewed BIGINT",
         """CREATE TABLE IF NOT EXISTS playlists (
             id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id), name TEXT NOT NULL,
             description TEXT NOT NULL DEFAULT '', public BOOLEAN NOT NULL DEFAULT TRUE,
@@ -207,6 +211,7 @@ class AdminUserUpdate(BaseModel):
 
 class AdminTrackUpdate(BaseModel):
     approved: bool
+    note: str = Field(default="", max_length=500)
 
 class AdminAnnouncementBody(BaseModel):
     title: str = Field(min_length=2, max_length=80)
@@ -407,7 +412,7 @@ def admin_overview(u=Depends(current_user)):
         ).fetchall()
         tracks = conn.execute(
             """SELECT t.id,t.owner_id,u.username AS owner_name,t.title,t.artist,t.album,t.genre,
-                      t.approved,t.created
+                      t.approved,t.review_status,t.moderation_note,t.play_count,t.created
                FROM tracks t JOIN users u ON u.id=t.owner_id
                ORDER BY t.created DESC"""
         ).fetchall()
@@ -417,8 +422,10 @@ def admin_overview(u=Depends(current_user)):
                (SELECT COUNT(*)::int FROM users WHERE created >= %s) AS users_today,
                (SELECT COUNT(*)::int FROM users WHERE created >= %s) AS users_week,
                (SELECT COUNT(*)::int FROM tracks) AS tracks_total,
-               (SELECT COUNT(*)::int FROM tracks WHERE approved=FALSE) AS tracks_pending,
+               (SELECT COUNT(*)::int FROM tracks WHERE review_status='pending') AS tracks_pending,
+               (SELECT COUNT(*)::int FROM tracks WHERE review_status='rejected') AS tracks_rejected,
                (SELECT COUNT(*)::int FROM tracks WHERE approved=TRUE) AS tracks_approved,
+               (SELECT COALESCE(SUM(play_count),0)::bigint FROM tracks WHERE approved=TRUE) AS plays_total,
                (SELECT COUNT(*)::int FROM playlists) AS playlists_total,
                (SELECT COUNT(*)::int FROM messages) AS messages_total,
                (SELECT COUNT(*)::int FROM rooms WHERE active=TRUE) AS rooms_active,
@@ -462,7 +469,10 @@ def admin_overview(u=Depends(current_user)):
         "tracks":[
             {"id":x["id"],"owner_id":x["owner_id"],"owner_name":x["owner_name"],
              "title":x["title"],"artist":x["artist"],"album":x["album"],
-             "genre":x["genre"],"approved":bool(x["approved"]),"created":x["created"]}
+             "genre":x["genre"],"approved":bool(x["approved"]),
+             "review_status":x.get("review_status") or ("approved" if x["approved"] else "pending"),
+             "moderation_note":x.get("moderation_note") or "",
+             "play_count":int(x.get("play_count") or 0),"created":x["created"]}
             for x in tracks
         ]
     }
@@ -599,19 +609,33 @@ def admin_update_user(user_id: str, body: AdminUserUpdate, u=Depends(current_use
         raise HTTPException(404, "Пользователь не найден")
     return public_user(updated) | {"blocked": bool(updated["blocked"])}
 
+@app.get("/api/admin/tracks/{track_id}/preview")
+def admin_preview_track(track_id: str, u=Depends(current_user)):
+    require_owner(u)
+    with db_conn() as conn:
+        row = conn.execute("SELECT audio_data,audio_type FROM tracks WHERE id=%s",(track_id,)).fetchone()
+    if not row:
+        raise HTTPException(404,"Трек не найден")
+    return StreamingResponse(iter([bytes(row["audio_data"])]),
+        media_type=row["audio_type"] or "audio/mpeg",
+        headers={"Cache-Control":"no-store"})
+
 @app.put("/api/admin/tracks/{track_id}")
 def admin_update_track(track_id: str, body: AdminTrackUpdate, u=Depends(current_user)):
     require_owner(u)
+    status = "approved" if body.approved else "rejected"
+    note = "" if body.approved else body.note.strip()
     with db_conn() as conn:
         row = conn.execute(
-            "UPDATE tracks SET approved=%s WHERE id=%s RETURNING title,artist",
-            (body.approved,track_id)
+            """UPDATE tracks SET approved=%s,review_status=%s,moderation_note=%s,reviewed=%s
+               WHERE id=%s RETURNING title,artist""",
+            (body.approved,status,note,int(time.time()),track_id)
         ).fetchone()
         if not row:
-            raise HTTPException(404, "Трек не найден")
-        write_admin_log(conn,u,"Изменён статус трека","Трек",track_id,
-                        ("Опубликован: " if body.approved else "Скрыт: ")+row["title"]+" — "+row["artist"])
-    return {"ok": True}
+            raise HTTPException(404,"Трек не найден")
+        write_admin_log(conn,u,"Трек одобрен" if body.approved else "Трек отклонён",
+            "Трек",track_id,row["title"]+" — "+row["artist"]+(("; Причина: "+note) if note else ""))
+    return {"ok":True,"status":status,"moderation_note":note}
 
 @app.delete("/api/admin/tracks/{track_id}")
 def admin_delete_track(track_id: str, u=Depends(current_user)):
@@ -634,6 +658,54 @@ def admin_delete_track(track_id: str, u=Depends(current_user)):
         )
         write_admin_log(conn,u,"Удалён трек","Трек",track_id,row["title"]+" — "+row["artist"])
     return {"ok": True}
+
+@app.post("/api/tracks/{track_id}/play")
+def count_track_play(track_id: str, u=Depends(current_user)):
+    with db_conn() as conn:
+        row = conn.execute(
+            "UPDATE tracks SET play_count=play_count+1 WHERE id=%s AND approved=TRUE RETURNING play_count",
+            (track_id,)
+        ).fetchone()
+    if not row:
+        raise HTTPException(404,"Опубликованный трек не найден")
+    return {"ok":True,"play_count":int(row["play_count"])}
+
+@app.get("/api/artists")
+def list_artists(u=Depends(current_user)):
+    with db_conn() as conn:
+        rows = conn.execute(
+            """SELECT users.id,users.username,users.artist_name,users.artist_bio,
+                      users.avatar,users.banner,users.created,COUNT(tracks.id)::int AS track_count,
+                      COALESCE(SUM(tracks.play_count),0)::bigint AS total_plays
+               FROM users LEFT JOIN tracks ON tracks.owner_id=users.id AND tracks.approved=TRUE
+               WHERE users.blocked=FALSE AND
+                     (users.artist_name<>'' OR EXISTS(
+                        SELECT 1 FROM tracks t2 WHERE t2.owner_id=users.id AND t2.approved=TRUE))
+               GROUP BY users.id ORDER BY total_plays DESC,users.created DESC"""
+        ).fetchall()
+    return [{"id":x["id"],"username":x["username"],"artist_name":x["artist_name"],
+        "artist_bio":x["artist_bio"],"avatar":x["avatar"],"banner":x["banner"],
+        "created":x["created"],"track_count":int(x["track_count"] or 0),
+        "total_plays":int(x["total_plays"] or 0)} for x in rows]
+
+@app.get("/api/artists/{artist_id}")
+def get_artist(artist_id: str, u=Depends(current_user)):
+    with db_conn() as conn:
+        artist=conn.execute("SELECT * FROM users WHERE id=%s AND blocked=FALSE",(artist_id,)).fetchone()
+        if not artist: raise HTTPException(404,"Исполнитель не найден")
+        tracks=conn.execute(
+            """SELECT tracks.*,users.username AS owner_name FROM tracks
+               JOIN users ON users.id=tracks.owner_id
+               WHERE tracks.owner_id=%s AND tracks.approved=TRUE ORDER BY tracks.created DESC""",
+            (artist_id,)
+        ).fetchall()
+        stats=conn.execute(
+            """SELECT COUNT(*)::int AS track_count,COALESCE(SUM(play_count),0)::bigint AS total_plays
+               FROM tracks WHERE owner_id=%s AND approved=TRUE""",(artist_id,)
+        ).fetchone()
+    return {"artist":public_user(artist),"track_count":int(stats["track_count"] or 0),
+        "total_plays":int(stats["total_plays"] or 0),
+        "tracks":[catalog_track_payload(x) for x in tracks]}
 
 @app.get("/api/users")
 def list_users(u=Depends(current_user)):
@@ -863,11 +935,12 @@ async def upload_track(meta: str = Form(...), audio: UploadFile=File(...), cover
         if not cover_type.startswith("image/"):
             raise HTTPException(415, "Файл обложки должен быть изображением")
     tid = str(uuid.uuid4())
+    now = int(time.time())
     with db_conn() as conn:
-        conn.execute("""INSERT INTO tracks(id,owner_id,title,artist,album,genre,lyrics,duration,audio_data,audio_type,cover_data,cover_type,created,approved)
-            VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,TRUE)""",
-            (tid,u["id"],data.title,data.artist,data.album,data.genre,data.lyrics,data.duration,raw,audio_type,cover_raw,cover_type,int(time.time())))
-    return {"id":tid,"ok":True}
+        conn.execute("""INSERT INTO tracks(id,owner_id,title,artist,album,genre,lyrics,duration,audio_data,audio_type,cover_data,cover_type,created,approved,review_status)
+            VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,FALSE,'pending')""",
+            (tid,u["id"],data.title,data.artist,data.album,data.genre,data.lyrics,data.duration,raw,audio_type,cover_raw,cover_type,now))
+    return {"id":tid,"ok":True,"status":"pending","message":"Трек отправлен на модерацию."}
 
 @app.put("/api/tracks/{track_id}")
 def update_track(track_id: str, body: TrackMeta, u=Depends(current_user)):
@@ -909,8 +982,11 @@ def catalog_track_payload(x):
         "id":x["id"],"owner_id":x["owner_id"],"owner_name":x["owner_name"],
         "title":x["title"],"artist":x["artist"],"album":x["album"],
         "genre":x["genre"],"lyrics":x["lyrics"],"duration":x["duration"],
-        "audio_url":"/api/public/tracks/"+x["id"]+"/audio",
-        "cover_url":"/api/public/tracks/"+x["id"]+"/cover" if x["cover_data"] is not None else None,
+        "play_count":int(x.get("play_count") or 0),
+        "review_status":x.get("review_status") or ("approved" if x.get("approved") else "pending"),
+        "moderation_note":x.get("moderation_note") or "",
+        "audio_url":"/api/public/tracks/"+x["id"]+"/audio" if x.get("approved") else None,
+        "cover_url":"/api/public/tracks/"+x["id"]+"/cover" if x["cover_data"] is not None and x.get("approved") else None,
         "created":x["created"],
     }
 
@@ -921,16 +997,17 @@ def paged_catalog(limit: int = 36, offset: int = 0, q: str = "", mine: bool = Fa
     offset = max(0, min(int(offset), 1000000))
     query = str(q or "").strip()[:100]
     pattern = "%"+query+"%"
-    where = "t.approved=TRUE AND (%s=FALSE OR t.owner_id=%s) AND (%s='' OR concat_ws(' ',t.title,t.artist,t.album,t.genre,u.username) ILIKE %s)"
+    where = "((%s=TRUE AND t.owner_id=%s) OR (%s=FALSE AND t.approved=TRUE)) AND (%s='' OR concat_ws(' ',t.title,t.artist,t.album,t.genre,u.username) ILIKE %s)"
+    params = (mine,u["id"],mine,query,pattern)
     with db_conn() as conn:
         total_row = conn.execute(
             "SELECT COUNT(*) AS total FROM tracks t JOIN users u ON u.id=t.owner_id WHERE "+where,
-            (mine,u["id"],query,pattern)
+            params
         ).fetchone()
         rows = conn.execute(
             "SELECT t.*,u.username AS owner_name FROM tracks t JOIN users u ON u.id=t.owner_id WHERE "+where+
             " ORDER BY t.created DESC LIMIT %s OFFSET %s",
-            (mine,u["id"],query,pattern,limit,offset)
+            params+(limit,offset)
         ).fetchall()
     return {
         "items":[catalog_track_payload(x) for x in rows],
