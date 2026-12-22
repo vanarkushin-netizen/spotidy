@@ -66,6 +66,16 @@ h1{font-size:30px;margin:0 0 8px}h2{font-size:22px;margin:0}
 .tracks{display:flex;flex-direction:column;gap:3px}
 .track{display:grid;grid-template-columns:25px 45px minmax(0,1fr) 65px auto;gap:12px;align-items:center;padding:8px;border-radius:6px}
 .track:hover{background:#ffffff12}
+.track-index{width:25px;height:26px;display:grid;place-items:center;position:relative;color:#aaa}
+.track-index>*{grid-area:1/1}
+.track-index-number{transition:opacity .15s}
+.track-index-play{width:25px;height:25px;display:grid;place-items:center;border:0;border-radius:50%;padding:0;background:transparent;color:#fff;opacity:0;pointer-events:none;cursor:pointer}
+.track-index-play:hover{color:var(--green);background:#ffffff12}
+.track-index-play .svg-ico{width:17px;height:17px}
+.track:hover .track-index-number,.track-index:focus-within .track-index-number{opacity:0}
+.track:hover .track-index-play,.track-index:focus-within .track-index-play{opacity:1;pointer-events:auto}
+@media(hover:none){.track-index-number{opacity:0}.track-index-play{opacity:1;pointer-events:auto}}
+
 .track img{width:43px;height:43px;object-fit:cover;border-radius:4px;background:#292929}
 .track-info{min-width:0;cursor:pointer}
 .track-info b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -328,7 +338,7 @@ h2{font-size:22px;letter-spacing:-.3px}
  .play{width:31px;height:31px;flex-basis:31px}
  .progress{gap:5px;font-size:9px}
  .player-right{display:none}
- .mobile-nav{position:fixed;left:0;right:0;bottom:80px;height:60px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:center;gap:0;padding:4px 4px 5px;background:#101010f5;border-top:1px solid #292929;z-index:20}
+ .mobile-nav{position:fixed;left:0;right:0;bottom:80px;height:60px;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));align-items:center;gap:0;padding:4px 4px 5px;background:#101010f5;border-top:1px solid #292929;z-index:20}
  .mobile-nav button{height:50px;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:transparent;color:#a7a7a7;padding:3px 1px}
  .mobile-nav button.active{color:#fff}
  .mobile-nav button span{width:21px;height:21px;display:grid;place-items:center;font-size:0!important;margin:0}
@@ -520,7 +530,7 @@ button{font-family:inherit;line-height:1.2}
  .controls .icon{width:26px;height:26px;min-width:26px;min-height:26px;flex-basis:26px}
  .controls .play{width:32px;height:32px;min-width:32px;min-height:32px;flex-basis:32px}
  .progress span{font-size:8px}
- .mobile-nav{grid-template-columns:repeat(7,minmax(0,1fr))}
+ .mobile-nav{grid-template-columns:repeat(8,minmax(0,1fr))}
  .mobile-nav button small{font-size:8px}
 }
 @media(max-width:360px){
@@ -643,6 +653,20 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
  .controls button,.controls .play{flex-basis:22px;width:22px;height:22px}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+@media(max-width:850px){.track-index{width:18px}.track-index-play{width:18px;height:22px}}
+@media(max-width:500px){.track-index{width:17px}.track-index-play{width:17px}}
+.popular-track{display:grid;grid-template-columns:28px 46px minmax(0,1fr) auto;gap:11px;align-items:center;padding:8px;border-radius:7px}
+.popular-track:hover{background:#ffffff10}
+.popular-rank{color:#aaa;text-align:center;font-size:12px}
+.popular-track img{width:44px;height:44px;object-fit:cover;border-radius:5px;background:#282828}
+.popular-track-info{min-width:0}
+.popular-track-info b,.popular-track-info small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.popular-track-info b{font-weight:600}
+.popular-track-info small{margin-top:5px;color:var(--muted);font-size:11px}
+.popular-link{display:inline-flex;align-items:center;justify-content:center;padding:8px 11px;border:1px solid #ffffff35;border-radius:20px;color:#fff;text-decoration:none;font-size:11px;font-weight:700;white-space:nowrap}
+.popular-link:hover{border-color:var(--green);color:var(--green)}
+@media(max-width:500px){.popular-track{grid-template-columns:22px 40px minmax(0,1fr) auto;gap:7px;padding:7px 2px}.popular-track img{width:38px;height:38px}.popular-link{padding:7px 8px;font-size:10px}}
 </style>
 </head>
 <body>
@@ -667,6 +691,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
    <button class="nav active" data-page="home" onclick="go('home')"><span class="ico">⌂</span>Главная</button>
    <button class="nav" data-page="search" onclick="go('search')"><span class="ico">⌕</span>Поиск</button>
     <button class="nav" data-page="catalog" onclick="go('catalog')"><span class="ico">♫</span>Общий каталог</button>
+    <button class="nav" data-page="popular" onclick="go('popular')"><span class="ico">▥</span>Популярное 400+</button>
   </div>
   <div class="side-library">
    <div class="library-head"><span class="library-title"><span class="ico">▤</span> Твоя библиотека</span><button onclick="createPlaylist()" title="Создать плейлист" aria-label="Создать плейлист"><span class="ico">＋</span></button></div>
@@ -722,6 +747,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   <button data-page="home" onclick="go('home')"><span>⌂</span><small>Главная</small></button>
   <button data-page="search" onclick="go('search')"><span>⌕</span><small>Поиск</small></button>
   <button data-page="catalog" onclick="go('catalog')"><span>♫</span><small>Каталог</small></button>
+  <button data-page="popular" onclick="go('popular')"><span>▥</span><small>Хиты</small></button>
   <button data-page="library" onclick="go('library')"><span>▤</span><small>Медиатека</small></button>
   <button data-page="offline" onclick="go('offline')"><span>↓</span><small>Офлайн</small></button>
   <button data-page="favorites" onclick="go('favorites')"><span>♥</span><small>Любимое</small></button>
@@ -807,7 +833,7 @@ function applyIcons(){
  document.querySelectorAll('.icon').forEach(el=>{if(el.querySelector('svg'))return;let k=titleMap[el.title]||map[el.textContent.trim()];if(k)el.innerHTML=svgIcon(k,el.classList.contains('liked'))});
  document.querySelectorAll('.quick-cover').forEach(el=>{let k=el.classList.contains('quick-fav')?'heart':el.classList.contains('quick-library')?'library':el.classList.contains('quick-catalog')?'catalog':el.classList.contains('quick-upload')?'upload':el.classList.contains('quick-stats')?'chart':el.classList.contains('quick-premium')?'premium':null;if(k)el.innerHTML=svgIcon(k)});
  document.querySelectorAll('.lib-icon,.feature-icon').forEach(el=>{if(el.querySelector('svg'))return;let k=map[el.textContent.trim()];if(k)el.innerHTML=svgIcon(k)});
- document.querySelectorAll('.mobile-nav button').forEach((el,i)=>{let names=['home','search','catalog','library','download','heart','user'];let span=el.querySelector('span');if(span)span.innerHTML=svgIcon(names[i])});
+ document.querySelectorAll('.mobile-nav button').forEach((el,i)=>{let names=['home','search','catalog','chart','library','download','heart','user'];let span=el.querySelector('span');if(span)span.innerHTML=svgIcon(names[i])});
  let circles=document.querySelectorAll('.topbar .circle');if(circles[0])circles[0].innerHTML=svgIcon('back');if(circles[1])circles[1].innerHTML=svgIcon('forward');
  const controlIcons={shuffle:'shuffle',previous:'prev',play:audio.paused?'play':'pause',next:'next',repeat:'repeat'};
   Object.entries(controlIcons).forEach(([control,name])=>{
@@ -1218,7 +1244,7 @@ function trackHTML(t,i,own=false){
   : t.file instanceof Blob
    ? `<span class="offline-action is-saved" title="Файл уже хранится на этом устройстве">${svgIcon("check")}<span>На устройстве</span></span>`
    : `<button class="offline-action" onclick="downloadOffline(${t.id})" title="Скачать трек для офлайн-прослушивания">${svgIcon("download")}<span>Скачать</span></button>`;
- return `<div class="track"><span style="color:#aaa">${i+1}</span><img src="${t.cover?fileURL(t.cover):""}" onerror="this.style.visibility='hidden'">
+ return `<div class="track"><div class="track-index"><span class="track-index-number">${i+1}</span><button class="track-index-play" onclick="event.stopPropagation();playTrack(${t.id})" title="Воспроизвести" aria-label="Воспроизвести">${svgIcon("play")}</button></div><img src="${t.cover?fileURL(t.cover):""}" onerror="this.style.visibility='hidden'">
  <div class="track-info" onclick="playTrack(${t.id})"><b>${esc(t.title)}${offline?` <span class="offline-mark">${svgIcon("download")} ОФЛАЙН</span>`:""}</b><small>${esc(t.artist||"Неизвестный исполнитель")}${t.ownerName?" · "+esc(t.ownerName):""}</small></div>
  <span class="track-time">${fmt(t.duration)}</span><div class="track-actions">
  ${offlineAction}
@@ -1305,7 +1331,15 @@ async function render(p,arg){
  }else if(p==="favorites"){
   let fav=ts.filter(t=>(user.favorites||[]).includes(t.id));
   c.innerHTML=`<h1>♥ Любимые треки</h1><p class="sub">Твоя коллекция любимой музыки.</p><button class="btn" onclick="playFavorites()">▶ Слушать всё</button><div class="tracks" style="margin-top:15px">${fav.map((t,i)=>trackHTML(t,i)).join("")||empty("Нет любимых треков","Нажми ♥ рядом с песней.")}</div>`;
- }else if(p==="search"){
+ }else if(p==="popular"){
+   c.innerHTML=`<div class="section-head"><div><p class="eyebrow">SPOTIDY • CHARTS</p><h1>Популярное 400+</h1><p class="sub">Актуальные музыкальные чарты России и англоязычных рынков.</p></div></div><div class="panel"><b id="popularCount">Загружаем чарты...</b><p class="sub">Каталог и обложки предоставлены Apple Music. Кнопка у песни открывает её официальную страницу в Apple Music. Аудиозаписи не копируются в Spotidy.</p></div><div class="row popular-filters"><button class="chip active" data-popular-filter="all" onclick="filterPopularCharts('all',this)">Все страны</button><button class="chip" data-popular-filter="ru" onclick="filterPopularCharts('ru',this)">Россия</button><button class="chip" data-popular-filter="en" onclick="filterPopularCharts('en',this)">Англоязычные рынки</button></div><div class="field"><input id="popularSearch" placeholder="Поиск по названию или исполнителю..." oninput="searchPopularCharts()"></div><div id="popularResults"><div class="empty"><b>Загружаем популярные песни...</b>Это может занять несколько секунд.</div></div>`;
+   try{
+    window.spotidyPopularCharts=await apiRequest("/api/discover/popular");
+    $("popularCount").textContent=window.spotidyPopularCharts.total+" песен в чартах • Россия, США, Великобритания, Канада и Австралия";
+    if(window.spotidyPopularCharts.partial&&window.spotidyPopularCharts.message)toast("Часть чартов недоступна: "+window.spotidyPopularCharts.message);
+    renderPopularCharts();
+   }catch(e){$("popularCount").textContent="Не удалось загрузить чарты";$("popularResults").innerHTML=empty("Популярные песни пока недоступны",esc(e.message));}
+}else if(p==="search"){
   c.innerHTML=`<h1>Поиск</h1><p class="sub">Ищи музыку, исполнителей, альбомы и жанры в своей коллекции.</p><div class="field"><input id="pageSearch" placeholder="Название трека, альбома или исполнителя..." oninput="searchPage(this.value)"></div><div id="results"></div>`;
  }else if(p==="upload"){
   c.innerHTML=`<h1>Загрузить музыку</h1><p class="sub">Добавь аудиофайл, укажи название, исполнителя и обложку.</p>
@@ -1450,6 +1484,27 @@ async function render(p,arg){
   let t=current;if(!t)return c.innerHTML=empty("Нет активного трека","Сначала включи музыку.");
   c.innerHTML=`<h1>Текст песни</h1><h2>${esc(t.title)}</h2><p class="sub">${esc(t.artist)}</p><button class="btn" onclick="openKaraoke()">🎤 Открыть караоке</button><div class="panel" style="white-space:pre-wrap;line-height:1.8">${esc(t.lyrics||"Для этого трека текст не добавлен.")}</div>`;
  }
+}
+let popularChartFilter="all",popularChartLimit=60;
+function filterPopularCharts(mode,button){
+ popularChartFilter=mode;popularChartLimit=60;
+ document.querySelectorAll("[data-popular-filter]").forEach(x=>x.classList.toggle("active",x===button));
+ renderPopularCharts();
+}
+function searchPopularCharts(){popularChartLimit=60;renderPopularCharts()}
+function showMorePopularCharts(){popularChartLimit+=60;renderPopularCharts()}
+function renderPopularCharts(){
+ const target=$("popularResults"),data=window.spotidyPopularCharts;
+ if(!target||!data)return;
+ const markets=(data.markets||[]).filter(m=>popularChartFilter==="all"||(popularChartFilter==="ru"?m.code==="ru":m.language_group==="en"));
+ const query=String($("popularSearch")?.value||"").trim().toLowerCase();
+ const songs=markets.flatMap(m=>m.tracks||[]).filter(t=>!query||(t.title+" "+t.artist+" "+t.market_label).toLowerCase().includes(query));
+ const visible=songs.slice(0,popularChartLimit);
+ target.innerHTML=songs.length?`
+  <div class="section-head"><h2>${songs.length} результатов</h2></div>
+  <div class="tracks popular-tracks">${visible.map(t=>`<div class="popular-track"><span class="popular-rank">${t.rank}</span><img src="${esc(t.artwork_url||"")}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><div class="popular-track-info"><b>${esc(t.title)}</b><small>${esc(t.artist)} · ${esc(t.market_label)}</small></div><a class="popular-link" href="${esc(t.store_url)}" target="_blank" rel="noopener noreferrer">Apple Music ↗</a></div>`).join("")}</div>
+  ${songs.length>popularChartLimit?`<div style="text-align:center;margin:20px"><button class="btn2" onclick="showMorePopularCharts()">Показать ещё 60</button></div>`:""}
+ ` : empty("Ничего не найдено","Попробуй изменить запрос или страну.");
 }
 async function uploadTrack(){
  const button=$("uploadButton");
