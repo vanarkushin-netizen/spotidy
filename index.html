@@ -1454,6 +1454,8 @@ async function render(p,arg){
     <button class="quick-tile" onclick="go('wrapped')"><span class="quick-cover quick-stats">▥</span><b>Моя статистика</b><span class="quick-play">${svgIcon("play")}</span></button>
     <button class="quick-tile" onclick="go('premium')"><span class="quick-cover quick-premium">✦</span><b>Spotidy Premium</b><span class="quick-play">${svgIcon("play")}</span></button>
    </div>
+   <div class="section-head"><div><h2>Популярное сейчас</h2><p class="sub">Хиты России и англоязычных чартов прямо в Spotidy</p></div><div class="row"><button class="btn2" onclick="connectAppleMusic()">Подключить Apple Music</button><button class="btn2" onclick="go('popular')">Все хиты ↗</button></div></div>
+   <div id="homePopular"><div class="empty"><b>Загружаем популярные песни...</b>Собираем чарты России и англоязычных стран.</div></div>
    <div class="section-head"><h2>Недавно добавленные</h2><button onclick="go('catalog')">Смотреть всё</button></div>
    <div class="cards">${latest.map(card).join("")||empty("Пока нет музыки","Загрузи первый трек или открой общий каталог.")}</div>
    <div class="section-head"><h2>Твои плейлисты</h2><button onclick="createPlaylist()">＋ Создать</button></div>
