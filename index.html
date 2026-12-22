@@ -1133,6 +1133,7 @@ async function syncCloudPlaylists(){
  if(!user?.cloudId)return;
  const remote=await apiRequest("/api/playlists"),local=await all("playlists"),localTracks=await all("tracks");
  const trackMap=new Map(localTracks.filter(t=>t.cloudId).map(t=>[t.cloudId,t.id]));
+ const visibleShared=new Set(remote.filter(x=>x.owner_id===user.cloudId||(x.collaborators||[]).includes(user.cloudId)).map(x=>x.id));
  for(const item of remote.filter(x=>x.owner_id===user.cloudId||(x.collaborators||[]).includes(user.cloudId))){
   const trackIds=(item.track_ids||[]).map(id=>trackMap.get(id)).filter(id=>id!==undefined);
   const old=local.find(p=>p.cloudId===item.id),isCollaborator=item.owner_id!==user.cloudId;
@@ -1141,6 +1142,9 @@ async function syncCloudPlaylists(){
    collaboratorUsers:item.collaborator_users||[],name:item.name,description:item.description||"",
    folder:item.folder||"",trackIds,created:(item.created||0)*1000};
   if(old){playlist.id=old.id;await put("playlists",playlist)}else playlist.id=await add("playlists",playlist);
+ }
+ for(const stale of local.filter(p=>p.isCollaborator&&p.cloudId&&!visibleShared.has(p.cloudId))){
+  await del("playlists",stale.id);
  }
  for(const playlist of local.filter(p=>p.owner===user.id&&!p.cloudId)){
   try{await syncOnePlaylist(playlist)}catch(e){console.warn("Не удалось перенести плейлист",e)}
