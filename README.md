@@ -78,3 +78,12 @@ Published tracks increment a server-side play counter after playback successfull
 - Browser-side three-band equalizer (bass, mids, treble) with per-browser saved settings.
 - Adjustable crossfade and Automix controls are available in Settings. Crossfade is a client-side volume transition; exact gapless playback depends on browser decoding and source-file encoding.
 - The current service stores uploaded source audio as-is. A selectable lossless/bitrate quality ladder requires server-side transcoding and is not represented as a quality switch until that pipeline exists.
+
+
+## Social, media and sharing APIs
+
+- Artist follow/unfollow endpoints and in-app notifications for new followers, direct messages, and newly approved releases.
+- Friends listening presence is shared while a user is playing; stale presence expires from the activity view.
+- Public JSON share endpoints are available for approved tracks and public playlists.
+- Podcasts, audiobooks, and music-video submissions are stored as pending external HTTPS links and require owner approval before appearing in the media catalogs. These are links to hosted media, not files hosted/transcoded by Spotidy.
+- Premium payments, audio transcoding/quality tiers, guaranteed gapless playback, and cross-device playback handoff still require dedicated provider/streaming infrastructure and are not represented as fully implemented.
