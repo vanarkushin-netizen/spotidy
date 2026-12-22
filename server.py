@@ -59,6 +59,10 @@ def init_db():
             code TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id), track_id TEXT,
             created BIGINT NOT NULL, active BOOLEAN NOT NULL DEFAULT TRUE
         )""",
+        "ALTER TABLE rooms ADD COLUMN IF NOT EXISTS queue_ids JSONB NOT NULL DEFAULT '[]'::jsonb",
+        "ALTER TABLE rooms ADD COLUMN IF NOT EXISTS position DOUBLE PRECISION NOT NULL DEFAULT 0",
+        "ALTER TABLE rooms ADD COLUMN IF NOT EXISTS playing BOOLEAN NOT NULL DEFAULT FALSE",
+        "ALTER TABLE rooms ADD COLUMN IF NOT EXISTS state_updated BIGINT NOT NULL DEFAULT 0",
         """CREATE TABLE IF NOT EXISTS room_members (
             code TEXT NOT NULL REFERENCES rooms(code), user_id TEXT NOT NULL REFERENCES users(id),
             joined BIGINT NOT NULL, PRIMARY KEY(code, user_id)
@@ -162,6 +166,12 @@ class LibraryStateBody(BaseModel):
     favorite_ids: list[str] = Field(default_factory=list, max_length=1000)
     history_ids: list[str] = Field(default_factory=list, max_length=200)
 
+class RoomStateBody(BaseModel):
+    track_id: Optional[str] = None
+    queue_ids: list[str] = Field(default_factory=list, max_length=100)
+    position: float = Field(default=0, ge=0, le=86400)
+    playing: bool = False
+
 class AdminUserUpdate(BaseModel):
     premium: Optional[bool] = None
     blocked: Optional[bool] = None
@@ -185,6 +195,13 @@ def root():
     if not frontend.is_file():
         raise HTTPException(404, "Frontend index.html was not found on the server")
     return FileResponse(frontend, media_type="text/html")
+
+@app.get("/sw.js")
+def service_worker():
+    worker = Path(__file__).with_name("sw.js")
+    if not worker.is_file():
+        raise HTTPException(404, "Service worker was not found")
+    return FileResponse(worker, media_type="application/javascript", headers={"Cache-Control":"no-cache"})
 
 @app.get("/api")
 def api_info():
@@ -348,6 +365,70 @@ def get_friends(u=Depends(current_user)):
         rows = conn.execute("""SELECT users.* FROM users JOIN friendships ON users.id=friendships.friend_id
                                WHERE friendships.user_id=%s AND users.blocked=FALSE ORDER BY users.username""", (u["id"],)).fetchall()
     return [public_user(x) for x in rows]
+
+@app.get("/api/blend/{username}")
+def get_blend(username: str, u=Depends(current_user)):
+    with db_conn() as conn:
+        friend = conn.execute(
+            """SELECT users.* FROM users JOIN friendships ON friendships.friend_id=users.id
+               WHERE friendships.user_id=%s AND users.username_lower=%s AND users.blocked=FALSE""",
+            (u["id"], username.casefold())
+        ).fetchone()
+        if not friend:
+            raise HTTPException(403, "Blend доступен только с добавленным другом")
+        own_library = conn.execute("SELECT favorite_ids,history_ids FROM user_library WHERE user_id=%s", (u["id"],)).fetchone()
+        friend_library = conn.execute("SELECT favorite_ids,history_ids FROM user_library WHERE user_id=%s", (friend["id"],)).fetchone()
+        rows = conn.execute(
+            """SELECT t.id,t.title,t.artist,t.album,t.genre,t.lyrics,t.duration,t.created,
+                      t.cover_data IS NOT NULL AS has_cover,u.username AS owner_name,t.owner_id
+               FROM tracks t JOIN users u ON u.id=t.owner_id
+               WHERE t.approved=TRUE ORDER BY t.created DESC LIMIT 500"""
+        ).fetchall()
+
+    own_favs = set((own_library or {}).get("favorite_ids") or [])
+    own_history = set((own_library or {}).get("history_ids") or [])
+    friend_favs = set((friend_library or {}).get("favorite_ids") or [])
+    friend_history = set((friend_library or {}).get("history_ids") or [])
+    genre_counts = {}
+    by_id = {}
+    for track in rows:
+        tid = track["id"]
+        by_id[tid] = track
+        genre = (track.get("genre") or "").strip().casefold()
+        if not genre:
+            continue
+        genre_counts.setdefault(genre, [0, 0])
+        if tid in own_favs or tid in own_history:
+            genre_counts[genre][0] += 1
+        if tid in friend_favs or tid in friend_history:
+            genre_counts[genre][1] += 1
+
+    ranked = []
+    for track in rows:
+        tid = track["id"]
+        genre = (track.get("genre") or "").strip().casefold()
+        own_score = (4 if tid in own_favs else 0) + (1 if tid in own_history else 0)
+        friend_score = (4 if tid in friend_favs else 0) + (1 if tid in friend_history else 0)
+        shared = genre_counts.get(genre, [0, 0])
+        score = own_score + friend_score + min(4, (shared[0] + shared[1]) * 0.35)
+        ranked.append((score, track["created"], track))
+    ranked.sort(key=lambda item: (item[0], item[1]), reverse=True)
+
+    top_genres = sorted(
+        ((genre, counts[0] + counts[1]) for genre, counts in genre_counts.items()),
+        key=lambda item: item[1], reverse=True
+    )[:3]
+    result = []
+    for score, _, track in ranked[:60]:
+        result.append({
+            "id":track["id"],"owner_id":track["owner_id"],"owner_name":track["owner_name"],
+            "title":track["title"],"artist":track["artist"],"album":track["album"],
+            "genre":track["genre"],"lyrics":track["lyrics"],"duration":track["duration"],
+            "audio_url":"/api/public/tracks/"+track["id"]+"/audio",
+            "cover_url":"/api/public/tracks/"+track["id"]+"/cover" if track["has_cover"] else None,
+            "created":track["created"],"blend_score":round(score, 2)
+        })
+    return {"friend":public_user(friend),"tracks":result,"top_genres":[x[0] for x in top_genres]}
 
 @app.post("/api/friends/{username}")
 def add_friend(username: str, u=Depends(current_user)):
@@ -599,6 +680,63 @@ def create_room(u=Depends(current_user)):
         conn.execute("INSERT INTO rooms(code,owner_id,created,active) VALUES(%s,%s,%s,TRUE)", (code,u["id"],int(time.time())))
         conn.execute("INSERT INTO room_members(code,user_id,joined) VALUES(%s,%s,%s) ON CONFLICT DO NOTHING", (code,u["id"],int(time.time())))
     return {"code":code}
+
+@app.get("/api/rooms/{code}")
+def get_room_state(code: str, u=Depends(current_user)):
+    code = code.upper()
+    with db_conn() as conn:
+        room = conn.execute(
+            """SELECT r.*,owner.username AS owner_name FROM rooms r
+               JOIN users owner ON owner.id=r.owner_id
+               WHERE r.code=%s AND r.active=TRUE""", (code,)
+        ).fetchone()
+        if not room:
+            raise HTTPException(404, "Комната не найдена")
+        member = conn.execute(
+            "SELECT 1 FROM room_members WHERE code=%s AND user_id=%s", (code,u["id"])
+        ).fetchone()
+        if not member:
+            raise HTTPException(403, "Сначала войди в комнату")
+        members = conn.execute(
+            """SELECT users.id,users.username FROM room_members
+               JOIN users ON users.id=room_members.user_id
+               WHERE room_members.code=%s ORDER BY room_members.joined""", (code,)
+        ).fetchall()
+    return {
+        "code":room["code"],"owner_id":room["owner_id"],"owner_name":room["owner_name"],
+        "track_id":room["track_id"],"queue_ids":room.get("queue_ids") or [],
+        "position":float(room.get("position") or 0),"playing":bool(room.get("playing")),
+        "state_updated":room.get("state_updated") or 0,
+        "members":[{"id":x["id"],"username":x["username"]} for x in members]
+    }
+
+@app.put("/api/rooms/{code}/state")
+def update_room_state(code: str, body: RoomStateBody, u=Depends(current_user)):
+    code = code.upper()
+    queue_ids = list(dict.fromkeys(body.queue_ids))
+    if body.track_id and body.track_id not in queue_ids:
+        queue_ids.insert(0, body.track_id)
+    with db_conn() as conn:
+        room = conn.execute(
+            "SELECT owner_id,active FROM rooms WHERE code=%s", (code,)
+        ).fetchone()
+        if not room or not room["active"]:
+            raise HTTPException(404, "Комната не найдена")
+        if room["owner_id"] != u["id"]:
+            raise HTTPException(403, "Управлять воспроизведением может только владелец комнаты")
+        if queue_ids:
+            existing = conn.execute(
+                "SELECT id FROM tracks WHERE id=ANY(%s) AND approved=TRUE", (queue_ids,)
+            ).fetchall()
+            valid_ids = {x["id"] for x in existing}
+            queue_ids = [x for x in queue_ids if x in valid_ids]
+        track_id = body.track_id if body.track_id in queue_ids else (queue_ids[0] if queue_ids else None)
+        conn.execute(
+            """UPDATE rooms SET track_id=%s,queue_ids=%s,position=%s,playing=%s,state_updated=%s
+               WHERE code=%s""",
+            (track_id,Jsonb(queue_ids),body.position,body.playing,int(time.time()*1000),code)
+        )
+    return {"ok":True}
 
 @app.post("/api/rooms/{code}/join")
 def join_room(code: str, u=Depends(current_user)):
