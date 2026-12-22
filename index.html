@@ -3007,8 +3007,8 @@ async function autoTimeLyrics(){
  const raw=field?.value||"";
  if(!raw.trim())return toast("Сначала вставь текст песни, на который у тебя есть права.");
  if(!file)return toast("Сначала выбери MP3 или другой аудиофайл.");
- if(/^\\s*\\[\\d{1,2}:\\d{2}(?:\\.\\d{1,3})?\\]/m.test(raw))return toast("В тексте уже есть таймкоды.");
- const lines=raw.replace(/\\r/g,"").split("\\n").map(x=>x.trim()).filter(Boolean);
+ if(/^\s*\[\d{1,2}:\d{2}(?:\.\d{1,3})?\]/m.test(raw))return toast("В тексте уже есть таймкоды.");
+ const lines=raw.replace(/\r/g,"").split("\n").map(x=>x.trim()).filter(Boolean);
  if(!lines.length)return toast("Не нашёл строк для разметки.");
  const url=URL.createObjectURL(file),probe=new Audio();
  const duration=await new Promise(resolve=>{
@@ -3027,10 +3027,11 @@ async function autoTimeLyrics(){
   const centiseconds=Math.max(0,Math.round(Math.min(duration-0.05,i*step)*100));
   const minutes=Math.floor(centiseconds/6000),seconds=Math.floor(centiseconds%6000/100),hundredths=centiseconds%100;
   return "["+pad(minutes)+":"+pad(seconds)+"."+pad(hundredths)+"] "+line;
- }).join("\\n");
+ }).join("\n");
  toast("Примерные таймкоды добавлены. Проверь совпадение строк с музыкой.");
 }
 
+document.querySelectorAll('input[type="range"]').forEach(el=>updateRangeFill(el,el.value));
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("./sw.js").catch(()=>{});
 window.addEventListener("pagehide",()=>{clearDiscordPresence();clearDiscordActivity()});
 applyIcons();
