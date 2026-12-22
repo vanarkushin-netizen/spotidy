@@ -2378,8 +2378,8 @@ audio.addEventListener("timeupdate",()=>{
  if(!partyApplying)publishPartyState();
  handleAutoMix();
 });
-audio.addEventListener("play",()=>{updatePlay();schedulePartyPublish(250);updateDiscordPresence(false);updateDiscordActivity(false)});
-audio.addEventListener("pause",()=>{updatePlay();schedulePartyPublish(350);updateDiscordPresence(true);updateDiscordActivity(true)});
+audio.addEventListener("play",()=>{updatePlay();schedulePartyPublish(250);updateDiscordPresence(false);updateDiscordActivity(false);updateCloudPresence(true)});
+audio.addEventListener("pause",()=>{updatePlay();schedulePartyPublish(350);updateDiscordPresence(true);updateDiscordActivity(true);updateCloudPresence(false)});
 audio.addEventListener("ended",()=>{crossfadeBusy=false;if(repeat){audio.currentTime=0;audio.play()}else if(!getAudioSetting("automix",false))next()});
 function showPlayerMenu(){
  showModal('<h2>Плеер</h2><div class="feature-grid">'+
@@ -2515,6 +2515,43 @@ async function startRadio(genre){
  list=list.slice().sort(()=>Math.random()-.5);
  if(!list.length)return toast("В этом жанре пока нет треков");
  await playIds(list.map(t=>t.id));toast("Spotidy Radio запущено");
+}
+async function toggleArtistFollow(id,following){
+ try{await apiRequest("/api/follows/"+encodeURIComponent(id),{method:following?"POST":"DELETE"});toast(following?"Подписка оформлена":"Вы отписались");await go("artist",id)}
+ catch(e){toast(e.message)}
+}
+async function openNotifications(){
+ try{const data=await apiRequest("/api/notifications");const el=$("notificationCount");if(el)el.textContent=data.unread?("("+data.unread+")"):"";await go("notifications")}
+ catch(e){toast(e.message)}
+}
+async function markNotificationsRead(){
+ try{await apiRequest("/api/notifications/read",{method:"POST"});const el=$("notificationCount");if(el)el.textContent="";await go("notifications")}
+ catch(e){toast(e.message)}
+}
+function showMediaMenu(){
+ showModal('<h2>Медиа Spotidy</h2><button class="btn2" onclick="closeModal();go(&quot;podcasts&quot;)">Подкасты</button><button class="btn2" onclick="closeModal();go(&quot;audiobooks&quot;)">Аудиокниги</button><button class="btn2" onclick="closeModal();go(&quot;videos&quot;)">Музыкальные видео</button>');
+}
+async function submitMedia(type){
+ const title=$("mediaTitle")?.value.trim(),url=$("mediaUrl")?.value.trim();
+ if(!title||!url)return toast("Заполни название и ссылку");
+ try{await apiRequest("/api/media",{method:"POST",body:JSON.stringify({media_type:type,title,creator:$("mediaCreator").value.trim(),description:$("mediaDescription").value.trim(),media_url:url,artwork_url:$("mediaArtwork").value.trim()})});toast("Отправлено на модерацию");["mediaTitle","mediaCreator","mediaDescription","mediaUrl","mediaArtwork"].forEach(id=>{const el=$(id);if(el)el.value=""})}
+ catch(e){toast(e.message)}
+}
+async function shareTrack(id){
+ const t=await get("tracks",id);if(!t?.cloudId)return toast("Этот трек ещё не опубликован в каталоге");
+ const url=API_BASE+"/api/share/track/"+encodeURIComponent(t.cloudId);
+ try{await navigator.clipboard.writeText(url);toast("Публичная ссылка на трек скопирована")}
+ catch(e){prompt("Ссылка на трек:",url)}
+}
+async function sharePlaylist(id){
+ const p=await get("playlists",id);if(!p?.cloudId)return toast("Сначала синхронизируй плейлист с сервером");
+ const url=API_BASE+"/api/share/playlist/"+encodeURIComponent(p.cloudId);
+ try{await navigator.clipboard.writeText(url);toast("Ссылка на публичный плейлист скопирована")}
+ catch(e){prompt("Ссылка на плейлист:",url)}
+}
+async function updateCloudPresence(playing){
+ if(!user?.cloudId)return;
+ try{await apiRequest("/api/presence",{method:"PUT",body:JSON.stringify({track_id:current?.cloudId||null,playing:!!playing,position:Number(audio.currentTime)||0})})}catch(e){}
 }
 async function addFriend(){
  let n=$("friendName")?.value.trim();if(!n)return toast("Введи имя друга");
