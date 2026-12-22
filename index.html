@@ -324,7 +324,7 @@ h2{font-size:22px;letter-spacing:-.3px}
  .play{width:31px;height:31px;flex-basis:31px}
  .progress{gap:5px;font-size:9px}
  .player-right{display:none}
- .mobile-nav{position:fixed;left:0;right:0;bottom:80px;height:60px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-items:center;gap:0;padding:4px 4px 5px;background:#101010f5;border-top:1px solid #292929;z-index:20}
+ .mobile-nav{position:fixed;left:0;right:0;bottom:80px;height:60px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:center;gap:0;padding:4px 4px 5px;background:#101010f5;border-top:1px solid #292929;z-index:20}
  .mobile-nav button{height:50px;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:transparent;color:#a7a7a7;padding:3px 1px}
  .mobile-nav button.active{color:#fff}
  .mobile-nav button span{width:21px;height:21px;display:grid;place-items:center;font-size:0!important;margin:0}
@@ -516,7 +516,7 @@ button{font-family:inherit;line-height:1.2}
  .controls .icon{width:26px;height:26px;min-width:26px;min-height:26px;flex-basis:26px}
  .controls .play{width:32px;height:32px;min-width:32px;min-height:32px;flex-basis:32px}
  .progress span{font-size:8px}
- .mobile-nav{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .mobile-nav{grid-template-columns:repeat(7,minmax(0,1fr))}
  .mobile-nav button small{font-size:8px}
 }
 @media(max-width:360px){
@@ -719,6 +719,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
   <button data-page="search" onclick="go('search')"><span>⌕</span><small>Поиск</small></button>
   <button data-page="catalog" onclick="go('catalog')"><span>♫</span><small>Каталог</small></button>
   <button data-page="library" onclick="go('library')"><span>▤</span><small>Медиатека</small></button>
+  <button data-page="offline" onclick="go('offline')"><span>↓</span><small>Офлайн</small></button>
   <button data-page="favorites" onclick="go('favorites')"><span>♥</span><small>Любимое</small></button>
   <button data-page="profile" onclick="go('profile')"><span>◉</span><small>Профиль</small></button>
  </nav>
@@ -802,7 +803,7 @@ function applyIcons(){
  document.querySelectorAll('.icon').forEach(el=>{if(el.querySelector('svg'))return;let k=titleMap[el.title]||map[el.textContent.trim()];if(k)el.innerHTML=svgIcon(k,el.classList.contains('liked'))});
  document.querySelectorAll('.quick-cover').forEach(el=>{let k=el.classList.contains('quick-fav')?'heart':el.classList.contains('quick-library')?'library':el.classList.contains('quick-catalog')?'catalog':el.classList.contains('quick-upload')?'upload':el.classList.contains('quick-stats')?'chart':el.classList.contains('quick-premium')?'premium':null;if(k)el.innerHTML=svgIcon(k)});
  document.querySelectorAll('.lib-icon,.feature-icon').forEach(el=>{if(el.querySelector('svg'))return;let k=map[el.textContent.trim()];if(k)el.innerHTML=svgIcon(k)});
- document.querySelectorAll('.mobile-nav button').forEach((el,i)=>{let names=['home','search','catalog','library','heart','user'];let span=el.querySelector('span');if(span)span.innerHTML=svgIcon(names[i])});
+ document.querySelectorAll('.mobile-nav button').forEach((el,i)=>{let names=['home','search','catalog','library','download','heart','user'];let span=el.querySelector('span');if(span)span.innerHTML=svgIcon(names[i])});
  let circles=document.querySelectorAll('.topbar .circle');if(circles[0])circles[0].innerHTML=svgIcon('back');if(circles[1])circles[1].innerHTML=svgIcon('forward');
  const controlIcons={shuffle:'shuffle',previous:'prev',play:audio.paused?'play':'pause',next:'next',repeat:'repeat'};
   Object.entries(controlIcons).forEach(([control,name])=>{
