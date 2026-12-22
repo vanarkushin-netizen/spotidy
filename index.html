@@ -796,7 +796,7 @@ button,.card,.track,.library-item,.quick-tile,.nav,.chip,.feature-card{transitio
   <div class="center-player">
    <div class="controls">
     
-    <button class="icon" id="shuffleBtn" data-player-control="shuffle" onclick="toggleShuffle()" title="Перемешать" aria-label="Перемешать">⤨</button>
+    <button class="icon" id="shuffleBtn" data-player-control="shuffle" onclick="toggleShuffle()" title="Умное перемешивание" aria-label="Умное перемешивание">⤨</button>
     <button class="icon" data-player-control="previous" onclick="previous()" title="Предыдущий трек" aria-label="Предыдущий трек">⏮</button>
     <button class="play" id="playBtn" data-player-control="play" onclick="togglePlay()" title="Воспроизвести или поставить на паузу" aria-label="Воспроизвести или поставить на паузу">▶</button>
     <button class="icon" data-player-control="next" onclick="next()" title="Следующий трек" aria-label="Следующий трек">⏭</button>
@@ -837,6 +837,7 @@ const ICON_PATHS={
  back:'<path d="m15 18-6-6 6-6"/>',forward:'<path d="m9 18 6-6-6-6"/>',
  play:'<path d="m8 5 11 7-11 7z"/>',pause:'<path d="M8 5h3v14H8zM15 5h3v14h-3z"/>',
  shuffle:'<path d="m16 3 5 4-5 4M3 7h3c5 0 7 10 12 10h3M16 14l5 3-5 4M3 17h3c2 0 3-1 4-3"/>',
+ smartShuffle:'<path d="m16 3 5 4-5 4M3 7h3c5 0 7 10 12 10h3M16 14l5 3-5 4M3 17h3c2 0 3-1 4-3"/><path d="m12 2 .7 2.3L15 5l-2.3.7L12 8l-.7-2.3L9 5l2.3-.7z"/>',
  prev:'<path d="M6 5v14M19 5 8 12l11 7z"/>',next:'<path d="M18 5v14M5 5l11 7-11 7z"/>',
  repeat:'<path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/>',
  queue:'<path d="M4 6h16M4 11h16M4 16h10M4 21h10"/>',
@@ -882,7 +883,7 @@ function applyIcons(){
  document.querySelectorAll('.lib-icon,.feature-icon').forEach(el=>{if(el.querySelector('svg'))return;let k=map[el.textContent.trim()];if(k)el.innerHTML=svgIcon(k)});
  document.querySelectorAll('.mobile-nav button').forEach((el,i)=>{let names=['home','search','catalog','library','download','heart','user'];let span=el.querySelector('span');if(span)span.innerHTML=svgIcon(names[i])});
  let circles=document.querySelectorAll('.topbar .circle');if(circles[0])circles[0].innerHTML=svgIcon('back');if(circles[1])circles[1].innerHTML=svgIcon('forward');
- const controlIcons={shuffle:'shuffle',previous:'prev',play:audio.paused?'play':'pause',next:'next',repeat:'repeat'};
+ const controlIcons={shuffle:shuffle?'smartShuffle':'shuffle',previous:'prev',play:audio.paused?'play':'pause',next:'next',repeat:'repeat'};
   Object.entries(controlIcons).forEach(([control,name])=>{
    const el=document.querySelector('[data-player-control="'+control+'"]');
    if(el)el.innerHTML=svgIcon(name);
@@ -1762,11 +1763,25 @@ function togglePlay(){
  if(audio.paused)audio.play().catch(()=>toast("Не удалось воспроизвести файл"));else audio.pause();
  updatePlay();
 }
-function next(){
+async function next(){
  if(isPartyFollower())return toast("В Jam-комнате музыкой управляет владелец.");
  if(!queue.length)return;
- qi=shuffle?Math.floor(Math.random()*queue.length):(qi+1)%queue.length;
- loadTrack(queue[qi]);
+ if(shuffle){
+  const library=await tracks(),byId=new Map(library.map(t=>[t.id,t]));
+  const recent=new Set((history||[]).slice(0,8));
+  let candidates=queue.filter(id=>id!==current?.id&&!recent.has(id)).map(id=>byId.get(id)).filter(Boolean);
+  if(!candidates.length)candidates=queue.filter(id=>id!==current?.id).map(id=>byId.get(id)).filter(Boolean);
+  if(!candidates.length)return;
+  const genre=(current?.genre||"").toLowerCase(),artist=(current?.artist||"").toLowerCase();
+  candidates.sort((a,b)=>{
+   const score=t=>(t.genre&&genre&&t.genre.toLowerCase()===genre?3:0)+
+    ((t.artist||"").toLowerCase()!==artist?2:0)+
+    ((user.favorites||[]).includes(t.id)?1:0)+Math.random()*1.5;
+   return score(b)-score(a);
+  });
+  qi=queue.indexOf(candidates[0].id);
+ }else qi=(qi+1)%queue.length;
+ await loadTrack(queue[qi]);
 }
 function previous(){
  if(isPartyFollower())return toast("В Jam-комнате музыкой управляет владелец.");
@@ -1774,7 +1789,13 @@ function previous(){
  if(!queue.length)return;
  qi=(qi-1+queue.length)%queue.length;loadTrack(queue[qi]);
 }
-function toggleShuffle(){shuffle=!shuffle;$("shuffleBtn").classList.toggle("liked",shuffle);toast(shuffle?"Перемешивание включено":"Перемешивание выключено")}
+function toggleShuffle(){
+ shuffle=!shuffle;
+ $("shuffleBtn").classList.toggle("liked",shuffle);
+ $("shuffleBtn").title=shuffle?"Умное перемешивание включено":"Умное перемешивание";
+ $("shuffleBtn").setAttribute("aria-label",$("shuffleBtn").title);
+ toast(shuffle?"Умное перемешивание включено":"Перемешивание выключено");
+}
 function toggleRepeat(){repeat=!repeat;$("repeatBtn").classList.toggle("liked",repeat);toast(repeat?"Повтор включён":"Повтор выключен")}
 function seek(v){
  if(isPartyFollower())return toast("В Jam-комнате музыкой управляет владелец.");
