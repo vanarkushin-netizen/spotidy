@@ -6,7 +6,8 @@ from contextlib import contextmanager
 from typing import Optional
 from fastapi import FastAPI, HTTPException, Depends, Header, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse, FileResponse
+from fastapi.responses import StreamingResponse, FileResponse, HTMLResponse
+import html as html_lib
 from pathlib import Path
 from pydantic import BaseModel, Field
 import psycopg
@@ -1574,6 +1575,69 @@ def friends_activity(u=Depends(current_user)):
         "track_id":x["track_id"],"title":x["title"],"artist":x["artist"],
         "playing":bool(x["playing"]) and now-int(x["updated"] or 0)<120,
         "position":float(x["position"] or 0),"updated":x["updated"]} for x in rows]
+
+
+def share_page_shell(title, description, body):
+    safe_title = html_lib.escape(str(title or "Spotidy"))
+    safe_description = html_lib.escape(str(description or "Музыка на Spotidy"))
+    return HTMLResponse("""<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101810"><meta name="description" content="{}">
+<title>{} — Spotidy</title>
+<style>
+*{{box-sizing:border-box}}body{{margin:0;min-height:100vh;background:radial-gradient(ellipse at 20% 0,#1b5932 0,transparent 48%),#090b09;color:#fff;font:15px Arial,sans-serif;display:grid;place-items:center;padding:24px}}
+main{{width:min(760px,100%);background:#151a16;border:1px solid #ffffff18;border-radius:20px;padding:clamp(20px,5vw,38px);box-shadow:0 24px 80px #0009}}
+.brand{{font-weight:900;letter-spacing:-1px;font-size:23px;margin-bottom:24px}}.brand span{{color:#1ed760}}
+h1{{font-size:clamp(28px,6vw,42px);margin:0 0 8px;overflow-wrap:anywhere}}p{{color:#b8c0b9;line-height:1.55}}
+.cover{{width:min(260px,70vw);aspect-ratio:1;object-fit:cover;border-radius:13px;background:#26352a;display:block;margin:22px 0;box-shadow:0 15px 40px #0008}}
+audio{{width:100%;margin:16px 0;accent-color:#1ed760}}.item{{display:grid;grid-template-columns:52px 1fr;gap:14px;align-items:center;padding:12px 0;border-top:1px solid #ffffff14}}
+.item img{{width:52px;height:52px;object-fit:cover;border-radius:7px;background:#26352a}}.item b,.item small{{display:block}}.item small{{color:#aab2ab;margin-top:5px}}
+a{{color:#1ed760}}.footer{{border-top:1px solid #ffffff16;margin-top:24px;padding-top:18px;color:#879188;font-size:12px}}
+</style></head><body><main><div class="brand">Spot<span>idy</span></div>{}</main></body></html>""".format(safe_description, safe_title, body))
+
+
+@app.get("/share/track/{track_id}", response_class=HTMLResponse)
+def share_track_page(track_id: str):
+    with db_conn() as conn:
+        x = conn.execute("""SELECT tracks.*,COALESCE(NULLIF(users.artist_name,''),'Исполнитель') AS owner_name
+            FROM tracks JOIN users ON users.id=tracks.owner_id
+            WHERE tracks.id=%s AND tracks.approved=TRUE""", (track_id,)).fetchone()
+    if not x:
+        raise HTTPException(404, "Трек не найден")
+    title = html_lib.escape(x["title"])
+    artist = html_lib.escape(x["artist"] or x["owner_name"])
+    owner = html_lib.escape(x["owner_name"])
+    cover = '<img class="cover" src="/api/public/tracks/{}/cover" alt="Обложка">'.format(track_id) if x["cover_data"] is not None else ""
+    body = '<h1>{}</h1><p>{} · Исполнитель: {}</p>{}<audio controls preload="metadata" src="/api/public/tracks/{}/audio"></audio><div class="footer">Публичный трек на Spotidy · <a href="/">Открыть Spotidy</a></div>'.format(title, artist, owner, cover, track_id)
+    return share_page_shell(x["title"], "Слушай {} на Spotidy".format(x["title"]), body)
+
+
+@app.get("/share/playlist/{playlist_id}", response_class=HTMLResponse)
+def share_playlist_page(playlist_id: str):
+    with db_conn() as conn:
+        p = conn.execute("""SELECT playlists.*,COALESCE(NULLIF(users.artist_name,''),'Пользователь') AS owner_name
+            FROM playlists JOIN users ON users.id=playlists.owner_id
+            WHERE playlists.id=%s AND playlists.public=TRUE""", (playlist_id,)).fetchone()
+        if not p:
+            raise HTTPException(404, "Публичный плейлист не найден")
+        ids = list(p["track_ids"] or [])
+        rows = conn.execute("""SELECT tracks.*,COALESCE(NULLIF(users.artist_name,''),'Исполнитель') AS owner_name
+            FROM tracks JOIN users ON users.id=tracks.owner_id
+            WHERE tracks.id=ANY(%s) AND tracks.approved=TRUE""", (ids,)).fetchall() if ids else []
+    by_id = {x["id"]: x for x in rows}
+    items = []
+    for track_id in ids:
+        x = by_id.get(track_id)
+        if not x:
+            continue
+        cover = '<img src="/api/public/tracks/{}/cover" alt="">'.format(track_id) if x["cover_data"] is not None else '<div></div>'
+        items.append('<div class="item">{}<div><b>{}</b><small>{}</small><audio controls preload="none" src="/api/public/tracks/{}/audio"></audio></div></div>'.format(
+            cover, html_lib.escape(x["title"]), html_lib.escape(x["artist"] or x["owner_name"]), track_id))
+    body = '<h1>{}</h1><p>{}</p><p>{}</p>{}<div class="footer">Публичный плейлист на Spotidy · <a href="/">Открыть Spotidy</a></div>'.format(
+        html_lib.escape(p["name"]), html_lib.escape(p["description"] or "Подборка музыки"), html_lib.escape(p["owner_name"]),
+        "".join(items) if items else "<p>В этом плейлисте пока нет доступных опубликованных треков.</p>")
+    return share_page_shell(p["name"], "Плейлист {} на Spotidy".format(p["name"]), body)
+
 
 @app.get("/api/share/track/{track_id}")
 def share_track(track_id: str):
