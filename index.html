@@ -1085,7 +1085,7 @@ function clearDiscordPresence(){return sendDiscordPresence({clear:true})}
 function setDiscordPresenceEnabled(enabled){
  discordPresenceEnabled=!!enabled;
  localStorage.setItem("spotidyDiscordPresence",discordPresenceEnabled?"1":"0");
- if(discordPresenceEnabled){if(current)updateDiscordPresence(audio.paused);toast("Локальная Discord Presence включена")}
+ if(discordPresenceEnabled){if(getActivePlaybackTrack())updateDiscordPresence(appleMusicMode?!appleMusicInstance?.player?.isPlaying:audio.paused);toast("Локальная Discord Presence включена")}
  else{clearDiscordPresence();toast("Локальная Discord Presence выключена")}
 }
 
@@ -1807,7 +1807,10 @@ async function like(id){
  if(page==="favorites")await go("favorites");
 }
 
-function likeCurrent(){if(current)like(current.id)}
+function likeCurrent(){
+ if(appleMusicMode)return toast("Добавление треков Apple Music в избранное Spotidy пока не поддерживается.");
+ if(current)like(current.id);
+}
 function isPartyFollower(){const r=getSocial("party",null);return !!(r&&!r.owner)}
 async function playTrack(id){
  if(isPartyFollower())return toast("В Jam-комнате музыкой управляет владелец.");
@@ -1819,9 +1822,11 @@ async function loadTrack(id,autoplay=true){
  const t=await get("tracks",id);
  if(requestId!==trackLoadSequence)return;
  if(!t)return toast("Трек не найден");
+ if(appleMusicMode)stopAppleMusicMode();
  current=t;audio.pause();
  $("pTitle").textContent=t.title;$("pArtist").textContent=t.artist||"Spotidy";
  $("pCover").src=t.cover?fileURL(t.cover):"";
+ $("pLike").style.display="";
  $("pLike").innerHTML=svgIcon("heart",(user.favorites||[]).includes(t.id));
  if(audio.dataset.url){URL.revokeObjectURL(audio.dataset.url);audio.dataset.url=""}
  const sourceBlob=t.offlineAudio instanceof Blob?t.offlineAudio:(t.file instanceof Blob?t.file:null);
@@ -1840,43 +1845,79 @@ async function loadTrack(id,autoplay=true){
  queueCloudLibrarySave();
  if(autoplay)audio.play().then(updatePlay).catch(()=>toast("Не удалось начать воспроизведение. Проверь подключение."));
 }
-
 function updatePlay(){
- const playing=!audio.paused,button=$("playBtn");
+ const playing=appleMusicMode?!!appleMusicInstance?.player?.isPlaying:!audio.paused;
+ const button=$("playBtn");
  if(button){button.innerHTML=svgIcon(playing?"pause":"play");button.title=playing?"Пауза":"Воспроизвести";button.setAttribute("aria-label",button.title)}
  $("playerEq")?.classList.toggle("playing",playing);
 }
 function togglePlay(){
  if(isPartyFollower())return toast("В Jam-комнате музыкой управляет владелец.");
+ if(appleMusicMode){
+  if(!appleMusicInstance)return toast("Apple Music ещё не подключён.");
+  const playing=!!appleMusicInstance.player?.isPlaying;
+  const action=playing?appleMusicInstance.pause():appleMusicInstance.play();
+  Promise.resolve(action).then(updatePlay).catch(e=>toast("Apple Music: "+String(e.message||e)));
+  return;
+ }
  if(!current)return toast("Сначала выбери трек");
  if(audio.paused)audio.play().catch(()=>toast("Не удалось воспроизвести файл"));else audio.pause();
  updatePlay();
 }
 function next(){
  if(isPartyFollower())return toast("В Jam-комнате музыкой управляет владелец.");
+ if(appleMusicMode)return playNextAppleMusicTrack();
  if(!queue.length)return;
  qi=shuffle?Math.floor(Math.random()*queue.length):(qi+1)%queue.length;
  loadTrack(queue[qi]);
 }
 function previous(){
  if(isPartyFollower())return toast("В Jam-комнате музыкой управляет владелец.");
+ if(appleMusicMode){
+  const position=Number(appleMusicInstance?.player?.currentPlaybackTime)||0;
+  if(position>3&&appleMusicInstance?.player){appleMusicInstance.player.currentPlaybackTime=0;updateAppleMusicProgress();return}
+  if(!appleMusicQueue.length)return;
+  const index=(appleMusicQueueIndex-1+appleMusicQueue.length)%appleMusicQueue.length;
+  return playAppleMusicQueueIndex(index,true);
+ }
  if(audio.currentTime>3){audio.currentTime=0;return}
  if(!queue.length)return;
  qi=(qi-1+queue.length)%queue.length;loadTrack(queue[qi]);
 }
-function toggleShuffle(){shuffle=!shuffle;$("shuffleBtn").classList.toggle("liked",shuffle);toast(shuffle?"Перемешивание включено":"Перемешивание выключено")}
-function toggleRepeat(){repeat=!repeat;$("repeatBtn").classList.toggle("liked",repeat);toast(repeat?"Повтор включён":"Повтор выключен")}
-function seek(v){if(isPartyFollower())return toast("В Jam-комнате музыкой управляет владелец.");if(audio.duration){audio.currentTime=audio.duration*v/1000;schedulePartyPublish(250)}}
-function setVolume(v){audio.volume=Number(v);if(audio.volume>0&&muted){muted=false;audio.muted=false}}
-function toggleMute(){muted=!muted;audio.muted=muted;toast(muted?"Звук выключен":"Звук включён")}
+function toggleShuffle(){shuffle=!shuffle;$("shuffleBtn").classList.toggle("liked",shuffle);if(appleMusicMode&&appleMusicInstance?.player)appleMusicInstance.player.shuffle=shuffle;toast(shuffle?"Перемешивание включено":"Перемешивание выключено")}
+function toggleRepeat(){repeat=!repeat;$("repeatBtn").classList.toggle("liked",repeat);if(appleMusicMode&&appleMusicInstance?.player)appleMusicInstance.player.repeatMode=repeat?(window.MusicKit?.PlayerRepeatMode?.all??"all"):(window.MusicKit?.PlayerRepeatMode?.none??"none");toast(repeat?"Повтор включён":"Повтор выключен")}
+function seek(v){
+ if(isPartyFollower())return toast("В Jam-комнате музыкой управляет владелец.");
+ if(appleMusicMode&&appleMusicInstance?.player){
+  const duration=Number(appleMusicInstance.player.currentPlaybackDuration)||0;
+  if(duration)appleMusicInstance.player.currentPlaybackTime=duration*v/1000;
+  return;
+ }
+ if(audio.duration){audio.currentTime=audio.duration*v/1000;schedulePartyPublish(250)}
+}
+function setVolume(v){
+ const volume=Math.max(0,Math.min(1,Number(v)||0));
+ if(appleMusicMode&&appleMusicInstance?.player)appleMusicInstance.player.volume=volume;
+ else audio.volume=volume;
+ if(volume>0&&muted){muted=false;audio.muted=false}
+}
+function toggleMute(){
+ muted=!muted;
+ if(appleMusicMode&&appleMusicInstance?.player){
+  if(muted){appleMusicLastVolume=Number(appleMusicInstance.player.volume)||.8;appleMusicInstance.player.volume=0}
+  else appleMusicInstance.player.volume=appleMusicLastVolume||.8;
+ }else audio.muted=muted;
+ toast(muted?"Звук выключен":"Звук включён");
+}
 audio.volume=.8;
 audio.addEventListener("timeupdate",()=>{
+ if(appleMusicMode)return;
  $("seek").value=audio.duration?audio.currentTime/audio.duration*1000:0;
  $("elapsed").textContent=fmt(audio.currentTime);$("duration").textContent=fmt(audio.duration);
  if(!partyApplying)publishPartyState();
 });
-audio.addEventListener("play",()=>{updatePlay();schedulePartyPublish(250);updateDiscordPresence(false);updateDiscordActivity(false)});
-audio.addEventListener("pause",()=>{updatePlay();schedulePartyPublish(350);updateDiscordPresence(true);updateDiscordActivity(true)});
+audio.addEventListener("play",()=>{updatePlay();if(appleMusicMode)return;schedulePartyPublish(250);updateDiscordPresence(false);updateDiscordActivity(false)});
+audio.addEventListener("pause",()=>{updatePlay();if(appleMusicMode)return;schedulePartyPublish(350);updateDiscordPresence(true);updateDiscordActivity(true)});
 audio.addEventListener("ended",()=>{if(repeat){audio.currentTime=0;audio.play()}else next()});
 function showModal(html){$("modal").innerHTML=html;$("modalBg").classList.remove("hidden")}
 function closeModal(){$("modalBg").classList.add("hidden")}
