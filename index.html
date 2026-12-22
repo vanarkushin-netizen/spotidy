@@ -1811,7 +1811,7 @@ async function render(p,arg){
  }else if(p==="upload"){
   c.innerHTML=`<h1>Загрузить музыку</h1><p class="sub">Добавь аудиофайл, укажи название, исполнителя и обложку.</p>
    <div class="panel">
-    <div class="field"><label>Аудиофайл</label><input id="fileAudio" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac"></div>
+    <div class="field"><label>Аудиофайл</label><input id="fileAudio" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac"><small class="sub">Spotidy проверяет аудиосодержимое и название с исполнителем. Повторную загрузку не примет, даже если переименовать файл или заменить обложку.</small></div>
     <div class="row"><div class="field"><label>Название трека</label><input id="title" placeholder="Название песни"></div><div class="field"><label>Исполнитель</label><input id="artist" value="${esc(user.artistName||user.username)}"></div></div>
     <div class="row"><div class="field"><label>Альбом</label><input id="albumName" placeholder="Название альбома"></div><div class="field"><label>Жанр</label><input id="genre" placeholder="Pop, Rock, Electronic..."></div></div>
     <div class="field"><label>Обложка трека</label><input id="coverFile" type="file" accept="image/*"></div>
