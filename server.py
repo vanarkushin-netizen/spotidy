@@ -1,4 +1,4 @@
-import os, secrets, hashlib, hmac, base64, json, time, uuid
+import os, secrets, hashlib, hmac, base64, json, time, uuid, urllib.parse, urllib.request, urllib.error
 from contextlib import contextmanager
 from typing import Optional
 from fastapi import FastAPI, HTTPException, Depends, Header, UploadFile, File, Form
@@ -243,6 +243,48 @@ def login(body: AuthBody):
     if x["blocked"]:
         raise HTTPException(403, "Аккаунт заблокирован")
     return {"token":token_for(x["id"]),"user":public_user(x)}
+
+
+class DiscordOAuthCodeBody(BaseModel):
+    code: str = Field(min_length=8, max_length=2048)
+
+
+@app.post("/api/discord/token")
+def exchange_discord_activity_code(body: DiscordOAuthCodeBody):
+    """Exchange a one-time Embedded App SDK OAuth code without exposing the client secret."""
+    client_id = os.getenv("DISCORD_CLIENT_ID", "1584821016398405654").strip()
+    client_secret = os.getenv("DISCORD_CLIENT_SECRET", "").strip()
+    if not client_secret:
+        raise HTTPException(503, "Discord OAuth ещё не настроен: добавь DISCORD_CLIENT_SECRET в Render Environment")
+    form = {
+        "client_id": client_id,
+        "client_secret": client_secret,
+        "grant_type": "authorization_code",
+        "code": body.code,
+    }
+    request = urllib.request.Request(
+        "https://discord.com/api/oauth2/token",
+        data=urllib.parse.urlencode(form).encode(),
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            token_data = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        try:
+            detail = json.loads(error.read().decode("utf-8"))
+        except Exception:
+            detail = {}
+        message = detail.get("error_description") or detail.get("error") or "Discord отклонил OAuth-код"
+        raise HTTPException(error.code if 400 <= error.code < 500 else 502, message)
+    except Exception:
+        raise HTTPException(502, "Не удалось связаться с Discord OAuth")
+    access_token = token_data.get("access_token")
+    if not access_token:
+        raise HTTPException(502, "Discord не вернул access_token")
+    return {"access_token": access_token, "token_type": token_data.get("token_type", "Bearer")}
+
 
 @app.get("/api/me")
 def me(u=Depends(current_user)):
