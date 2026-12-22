@@ -1287,14 +1287,8 @@ async function syncCloudTracks(){
  const playlists=await all("playlists");
  const keepIds=new Set([...(user.favorites||[]),...(history||[])]);
  playlists.forEach(p=>(p.trackIds||[]).forEach(id=>keepIds.add(id)));
- const keepCloudIds=new Set();
- local.forEach(t=>{
-  if(keepIds.has(t.id)||t.owner===user.id||t.file instanceof Blob||t.offlineAudio instanceof Blob){
-   if(t.cloudId)keepCloudIds.add(t.cloudId);
-  }
- });
  const activeCloudIds=new Set(remote.map(x=>x.id));
- const stale=local.filter(t=>t.cloudId&&!activeCloudIds.has(t.cloudId)&&!keepCloudIds.has(t.cloudId)&&t.owner!==user.id&&!(t.file instanceof Blob)&&!(t.offlineAudio instanceof Blob));
+ const stale=local.filter(t=>t.cloudId&&!activeCloudIds.has(t.cloudId)&&!keepIds.has(t.id)&&t.owner!==user.id&&!(t.file instanceof Blob)&&!(t.offlineAudio instanceof Blob));
  await Promise.all(stale.map(t=>del("tracks",t.id)));
 }
 
@@ -1371,17 +1365,8 @@ async function syncCloudLibrary(){
 }
 
 async function refreshCatalog(){
- const button=document.querySelector('[onclick="refreshCatalog()"]');
- try{
-  if(button){button.disabled=true;button.textContent="Обновление..."}
-  await syncCloudTracksOnce();
-  page="catalog";currentPageArg=null;
-  const version=++viewSequence;
-  await render("catalog",null);
-  if(version===viewSequence)applyIcons();
-  toast("Общий каталог обновлён");
- }catch(e){toast("Не удалось обновить каталог: "+e.message)}
- finally{if(button){button.disabled=false;button.textContent="↻ Обновить"}}
+ try{await renderCatalogPage(false);applyIcons()}
+ catch(e){toast("Не удалось обновить каталог: "+e.message)}
 }
 
 async function syncLocalUser(remote){
@@ -1564,7 +1549,7 @@ async function go(p,arg,record=true){
  if(!user)return;
  if(record&&page!==p){backStack.push({page,arg:currentPageArg});if(backStack.length>40)backStack.shift();forwardStack=[]}
  page=p;currentPageArg=arg;
- const navVersion=++viewSequence,userId=user.id;
+ const navVersion=++viewSequence;
  document.querySelectorAll("[data-page]").forEach(x=>x.classList.toggle("active",x.dataset.page===p));
  await render(p,arg);
  if(navVersion!==viewSequence)return;
