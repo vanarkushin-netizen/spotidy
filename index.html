@@ -924,6 +924,7 @@ async function apiRequest(path,options={}){
  return data;
 }
 async function getPopularCharts(){
+ if(!appleMusicInstance&&!appleMusicInitPromise)getAppleMusicInstance().catch(()=>{});
  if(popularChartsClientCache&&Date.now()-popularChartsClientCacheAt<5*60*1000)return popularChartsClientCache;
  if(popularChartsClientPromise)return popularChartsClientPromise;
  popularChartsClientPromise=apiRequest("/api/discover/popular").then(data=>{
@@ -1022,6 +1023,7 @@ async function playAppleMusicQueueIndex(index,restart=false){
   if(!appleMusicMode)audio.pause();
   await music.setQueue(descriptor);
   appleMusicMode=true;appleMusicQueueIndex=index;
+  music.player.volume=muted?0:(appleMusicLastVolume||.8);
   updateAppleMusicPlayerMeta(song);
   if(restart||!music.player?.isPlaying)await music.play();
   updatePlay();updateAppleMusicProgress();
@@ -1827,7 +1829,7 @@ async function loadTrack(id,autoplay=true){
  if(requestId!==trackLoadSequence)return;
  if(!t)return toast("Трек не найден");
  if(appleMusicMode)stopAppleMusicMode();
- current=t;audio.pause();
+ current=t;audio.pause();audio.muted=muted;
  $("pTitle").textContent=t.title;$("pArtist").textContent=t.artist||"Spotidy";
  $("pCover").src=t.cover?fileURL(t.cover):"";
  $("pLike").style.display="";
@@ -1901,14 +1903,14 @@ function seek(v){
 }
 function setVolume(v){
  const volume=Math.max(0,Math.min(1,Number(v)||0));
- if(appleMusicMode&&appleMusicInstance?.player)appleMusicInstance.player.volume=volume;
+ if(appleMusicMode&&appleMusicInstance?.player){appleMusicInstance.player.volume=volume;if(volume>0)appleMusicLastVolume=volume}
  else audio.volume=volume;
  if(volume>0&&muted){muted=false;audio.muted=false}
 }
 function toggleMute(){
  muted=!muted;
  if(appleMusicMode&&appleMusicInstance?.player){
-  if(muted){appleMusicLastVolume=Number(appleMusicInstance.player.volume)||.8;appleMusicInstance.player.volume=0}
+  if(muted){appleMusicLastVolume=Number(appleMusicInstance.player.volume)||appleMusicLastVolume||.8;appleMusicInstance.player.volume=0}
   else appleMusicInstance.player.volume=appleMusicLastVolume||.8;
  }else audio.muted=muted;
  toast(muted?"Звук выключен":"Звук включён");
