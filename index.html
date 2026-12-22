@@ -1033,6 +1033,8 @@ h2{font-size:21px;font-weight:740;letter-spacing:-.4px}
    <button class="circle" onclick="goForward()" title="Вперёд">›</button>
    <div class="search"><input id="globalSearch" placeholder="Что хочешь послушать?" oninput="globalSearch(this.value)"></div>
    <div class="top-actions">
+    <button class="btn2" onclick="openNotifications()" title="Уведомления">♧ <span id="notificationCount"></span></button>
+    <button class="btn2" onclick="showMediaMenu()">Медиа</button>
     <button class="profile-btn" onclick="go('profile')"><span class="avatar" id="topAvatar">S</span><span id="topName">User</span></button>
    </div>
   </header>
@@ -1723,7 +1725,8 @@ async function render(p,arg){
    const data=await apiRequest("/api/artists/"+encodeURIComponent(String(arg)));
    const a=data.artist,artistTracks=await localizeCatalogItems(data.tracks||[]);
    const avatar=imageHTML(a.avatar);
-   c.innerHTML='<div class="profile-head" style="margin:0 0 25px"><div class="cover" style="width:140px;height:140px;border-radius:50%">'+avatar+'</div><div><p class="eyebrow">SPOTIDY ARTIST</p><h1>'+esc(a.artist_name||a.username)+'</h1><p class="sub">'+esc(a.artist_bio||"Автор музыки Spotidy")+'</p></div></div><div class="artist-stats"><div class="artist-stat"><span>Опубликовано треков</span><strong>'+Number(data.track_count||0).toLocaleString("ru-RU")+'</strong></div><div class="artist-stat"><span>Всего прослушиваний</span><strong>'+Number(data.total_plays||0).toLocaleString("ru-RU")+'</strong></div></div><div class="section-head"><div><h2>Музыка автора</h2><p class="sub">Количество прослушиваний указано у каждого трека.</p></div></div><div class="tracks">'+artistTracks.map((t,i)=>trackHTML(t,i)).join("")+(artistTracks.length?'':empty("У автора пока нет опубликованных треков",""))+'</div>';
+   const followed=(await apiRequest("/api/follows").catch(()=>[])).some(x=>x.id===a.id);
+   c.innerHTML='<div class="profile-head" style="margin:0 0 25px"><div class="cover" style="width:140px;height:140px;border-radius:50%">'+avatar+'</div><div><p class="eyebrow">SPOTIDY ARTIST</p><h1>'+esc(a.artist_name||a.username)+'</h1><p class="sub">'+esc(a.artist_bio||"Автор музыки Spotidy")+'</p><button class="btn" onclick="toggleArtistFollow(&quot;'+esc(a.id)+'&quot;,'+(!followed)+')">'+(followed?"Отписаться":"Подписаться")+'</button></div></div><div class="artist-stats"><div class="artist-stat"><span>Опубликовано треков</span><strong>'+Number(data.track_count||0).toLocaleString("ru-RU")+'</strong></div><div class="artist-stat"><span>Всего прослушиваний</span><strong>'+Number(data.total_plays||0).toLocaleString("ru-RU")+'</strong></div></div><div class="section-head"><div><h2>Музыка автора</h2><p class="sub">Количество прослушиваний указано у каждого трека.</p></div></div><div class="tracks">'+artistTracks.map((t,i)=>trackHTML(t,i)).join("")+(artistTracks.length?'':empty("У автора пока нет опубликованных треков",""))+'</div>';
   }catch(e){c.innerHTML=empty("Не удалось загрузить профиль автора",esc(e.message))}
  }else if(p==="admin"){
   await renderAdminPanel();
