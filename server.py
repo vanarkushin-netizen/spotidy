@@ -1,4 +1,6 @@
 import os, secrets, hashlib, hmac, base64, json, time, uuid, urllib.parse, urllib.request, urllib.error
+import re
+import jwt
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
 from typing import Optional
@@ -217,6 +219,47 @@ def health():
     except Exception:
         raise HTTPException(503, "PostgreSQL недоступна")
 
+_apple_music_token_cache = {"token": None, "expires_at": 0}
+
+@app.get("/api/apple-music/developer-token")
+def apple_music_developer_token():
+    """Return a short-lived MusicKit developer token; never expose the .p8 private key."""
+    team_id = os.getenv("APPLE_MUSIC_TEAM_ID", "").strip()
+    key_id = os.getenv("APPLE_MUSIC_KEY_ID", "").strip()
+    private_key = os.getenv("APPLE_MUSIC_PRIVATE_KEY", "").strip().replace("\\n", "\n")
+    if not (team_id and key_id and private_key):
+        raise HTTPException(
+            503,
+            "Apple Music пока не настроен. В Render добавь APPLE_MUSIC_TEAM_ID, APPLE_MUSIC_KEY_ID и APPLE_MUSIC_PRIVATE_KEY."
+        )
+    now = int(time.time())
+    cached = _apple_music_token_cache
+    if cached["token"] and now < int(cached["expires_at"]) - 3600:
+        return {"developer_token": cached["token"], "expires_at": cached["expires_at"]}
+
+    origins = [
+        item.strip().rstrip("/")
+        for item in os.getenv(
+            "APPLE_MUSIC_ALLOWED_ORIGINS",
+            "https://spotidy-api.onrender.com,https://vanarkushin-netizen.github.io"
+        ).split(",")
+        if item.strip()
+    ]
+    try:
+        token = jwt.encode(
+            {"iss": team_id, "iat": now, "exp": now + 30 * 24 * 60 * 60, "origin": origins},
+            private_key,
+            algorithm="ES256",
+            headers={"kid": key_id},
+        )
+    except Exception as exc:
+        raise HTTPException(503, "Не удалось создать Apple Music developer token. Проверь Team ID, Key ID и private key в Render.") from exc
+
+    expires_at = now + 30 * 24 * 60 * 60
+    _apple_music_token_cache.update({"token": token, "expires_at": expires_at})
+    return {"developer_token": token, "expires_at": expires_at}
+
+
 POPULAR_MARKETS = [
     ("ru", "Россия", "ru"),
     ("us", "США", "en"),
@@ -258,8 +301,16 @@ def fetch_apple_popular_chart(market):
                         artwork_url = str(artwork_url).replace("{w}", "160").replace("{h}", "160").replace("{f}", "jpg")
                         if not artwork_url.startswith("https://"):
                             artwork_url = ""
+                    raw_id = str(item.get("id") or "")
+                    parsed_url = urllib.parse.urlparse(store_url)
+                    query_id = urllib.parse.parse_qs(parsed_url.query).get("i", [""])[0]
+                    music_id = raw_id if raw_id.isdigit() else (query_id if query_id.isdigit() else "")
+                    if not music_id:
+                        path_match = re.search(r"/(\\d+)(?:$|/)", parsed_url.path)
+                        music_id = path_match.group(1) if path_match else ""
                     songs.append({
-                        "id": str(item.get("id") or f"{code}-{rank}"),
+                        "id": raw_id or f"{code}-{rank}",
+                        "music_id": music_id,
                         "title": title,
                         "artist": artist,
                         "album": str(item.get("albumName") or ""),
