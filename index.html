@@ -1846,10 +1846,10 @@ async function render(p,arg){
  }else if(p==="profile"){
   const publicName=user.artistName||(user.isArtist?"Исполнитель":"Пользователь");
   c.innerHTML='<h1>Мой профиль</h1><div class="banner" style="'+(user.banner?'background-image:url(\''+fileURL(user.banner)+'\')':'')+'"></div>'+
-   '<div class="profile-head"><div class="avatar big-avatar">'+(user.avatar?'<img src="'+fileURL(user.avatar)+'">':'♫')+'</div><div><h1>'+esc(publicName)+(user.verified?' <span class="verified-badge" title="Проверенный исполнитель">✓ Проверен</span>':'')+'</h1>'+(user.premium?'<span class="badge">✦ PREMIUM</span>':'<span class="sub">'+(user.isArtist?'Исполнитель Spotidy':'Пользователь Spotidy')+'</span>')+'</div></div>'+
+   '<div class="profile-head"><div class="avatar big-avatar">'+(user.avatar?'<img src="'+fileURL(user.avatar)+'">':'♫')+'</div><div><h1 id="myProfilePublicName">'+esc(publicName)+(user.verified?' <span class="verified-badge" title="Проверенный исполнитель">✓ Проверен</span>':'')+'</h1>'+(user.premium?'<span class="badge">✦ PREMIUM</span>':'<span class="sub">'+(user.isArtist?'Исполнитель Spotidy':'Пользователь Spotidy')+'</span>')+'</div></div>'+
    '<div class="panel"><h2>Настройки профиля</h2><div class="field"><label>Описание профиля</label><textarea id="bio">'+esc(user.bio||"")+'</textarea></div>'+
    '<div class="row"><div class="field"><label>Аватарка</label><input id="avatarFile" type="file" accept="image/*"></div><div class="field"><label>Баннер</label><input id="bannerFile" type="file" accept="image/*"></div></div><button class="btn" onclick="saveProfile()">Сохранить</button></div>'+
-   '<div class="panel"><h2>Профиль исполнителя</h2><p class="sub">'+(user.isArtist?'Твоя публичная страница исполнителя.':'После первой загрузки музыки эта страница исполнителя создастся автоматически.')+'</p><div class="field"><label>Сценическое имя</label><input id="artistName" value="'+esc(user.artistName||"")+'" placeholder="Например, KASPER"></div><div class="field"><label>Описание исполнителя</label><textarea id="artistBio">'+esc(user.artistBio||"")+'</textarea></div><div class="row"><button class="btn" onclick="saveArtist()">Сохранить исполнителя</button>'+(user.isArtist&&user.cloudId?'<button class="btn2" onclick="go(&quot;artist&quot;,&quot;'+esc(user.cloudId)+'&quot;)">Открыть страницу исполнителя</button>':'')+'</div></div>'+
+   '<div class="panel"><h2>Профиль исполнителя</h2><p class="sub">'+(user.isArtist?'Твоя публичная страница исполнителя.':'После первой загрузки музыки эта страница исполнителя создастся автоматически.')+'</p><div class="field"><label>Сценическое имя</label><input id="artistName" value="'+esc(user.artistName||"")+'" placeholder="Например, KASPER"></div><div class="field"><label>Описание исполнителя</label><textarea id="artistBio">'+esc(user.artistBio||"")+'</textarea></div><div class="row"><button class="btn" onclick="saveArtist()">Сохранить исполнителя</button>'+'<button id="myArtistShortcut" class="btn2 hidden" onclick="openMyArtistProfile()">Открыть страницу исполнителя</button>'+'</div></div>'+
    '<div class="panel" id="artistVerificationPanel"><h2>Верификация исполнителя</h2><p class="sub">Проверенная галочка выдаётся только владельцем Spotidy после рассмотрения заявки.</p><div class="sub">Загружаем статус…</div></div>';
   await renderMyArtistVerificationPanel();
  }else if(p==="premium"){
@@ -2291,18 +2291,21 @@ async function uploadTrack(){
    if(!albums.some(x=>x.name===album&&x.artist===artist))await add("albums",{name:album,artist,cover:coverFile||null,owner:user.id});
   }
   $("fileAudio").value="";$("coverFile").value="";
-  toast("Трек отправлен на модерацию. Он появится в каталоге после одобрения.");await syncCloudTracksOnce().catch(e=>console.warn(e));await go("library");
+  toast("Трек отправлен на модерацию. Он появится в каталоге после одобрения.");await syncCloudTracksOnce().catch(e=>console.warn(e));await refreshUser(false).catch(e=>console.warn("Не удалось обновить профиль исполнителя:",e));await go("library");
  }catch(e){toast("Не удалось загрузить трек: "+e.message)}
  finally{if(audioUrl)URL.revokeObjectURL(audioUrl);if(button){button.dataset.uploading="0";button.disabled=false;button.textContent="Добавить трек"}}
 }
 
 
+function openMyArtistProfile(){if(user?.cloudId)go("artist",user.cloudId)}
 async function renderMyArtistVerificationPanel(){
  const panel=$("artistVerificationPanel");if(!panel)return;
  try{
   const data=await apiRequest("/api/me/artist-verification");
   user.isArtist=!!data.is_artist;user.verified=!!data.verified;
   await put("users",user);
+  const profileName=$("myProfilePublicName");if(profileName)profileName.innerHTML=esc(user.artistName||(user.isArtist?"Исполнитель":"Пользователь"))+(user.verified?' <span class="verified-badge" title="Проверенный исполнитель">✓ Проверен</span>':"");
+  const shortcut=$("myArtistShortcut");if(shortcut)shortcut.classList.toggle("hidden",!user.isArtist);
   if(!data.is_artist){
    panel.innerHTML='<h2>Верификация исполнителя</h2><p class="sub">Чтобы подать заявку, сначала загрузи хотя бы один трек. После первой загрузки Spotidy автоматически создаст страницу исполнителя.</p>';
    return;
