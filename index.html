@@ -1053,6 +1053,7 @@ async function enter(){
  $("adminNav").classList.toggle("hidden",user.role!=="admin");
  await renderLibrary();
  await go("home",null,false);
+ if(getSocial("party",null))startPartySync();
  const sessionId=user.id;
  // Paint the app from IndexedDB first. Cloud sync happens after the interface is usable.
  (async()=>{
@@ -1449,6 +1450,7 @@ async function addToPlaylist(pid,tid){
 async function playPlaylist(id){let p=await get("playlists",id);if(p)playIds(p.trackIds||[])}
 async function playFavorites(){playIds(user.favorites||[])}
 async function playIds(ids){
+ if(isPartyFollower())return toast("В Jam-комнате музыкой управляет владелец.");
  queue=ids.slice();qi=0;
  if(queue.length)await loadTrack(queue[0]);else toast("В этом списке пока нет треков");
 }
@@ -1770,7 +1772,10 @@ async function pollPartyState(){
   if(room.owner)return;
   const stamp=Number(data.state_updated)||0;
   if(stamp&&stamp<=partyLastState)return;
-  const localTracks=await tracks();
+  let localTracks=await tracks();
+  if(data.track_id&&!localTracks.some(t=>t.cloudId===data.track_id)){
+   try{await syncCloudTracksOnce();localTracks=await tracks()}catch(syncError){console.warn("Не удалось обновить Jam-трек:",syncError)}
+  }
   const byCloud=new Map(localTracks.filter(t=>t.cloudId).map(t=>[t.cloudId,t]));
   const mapped=(data.queue_ids||[]).map(id=>byCloud.get(id)).filter(Boolean);
   if(mapped.length){queue=mapped.map(t=>t.id);qi=Math.max(0,queue.findIndex(id=>byCloud.get(data.track_id)?.id===id))}
