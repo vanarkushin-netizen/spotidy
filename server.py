@@ -1343,6 +1343,25 @@ def share_playlist(playlist_id: str):
     return {"id":p["id"],"name":p["name"],"description":p["description"],"owner_name":p["owner_name"],
         "tracks":[catalog_track_payload(by_id[x]) for x in ids if x in by_id]}
 
+@app.get("/api/admin/media")
+def admin_list_media(u=Depends(current_user)):
+    require_owner(u)
+    with db_conn() as conn:
+        rows=conn.execute("""SELECT media_items.*,users.username AS owner_name FROM media_items
+            JOIN users ON users.id=media_items.owner_id ORDER BY media_items.created DESC LIMIT 300""").fetchall()
+    return [dict(x) for x in rows]
+
+@app.put("/api/admin/media/{media_id}")
+def admin_review_media(media_id: str, approved: bool, u=Depends(current_user)):
+    require_owner(u)
+    with db_conn() as conn:
+        row=conn.execute("""UPDATE media_items SET approved=%s WHERE id=%s
+            RETURNING owner_id,title,media_type""",(approved,media_id)).fetchone()
+        if not row: raise HTTPException(404,"Публикация не найдена")
+        if approved:
+            add_notification(conn,row["owner_id"],"media_approved","Публикация одобрена","Материал «"+row["title"]+"» опубликован.",media_id)
+    return {"ok":True,"approved":approved}
+
 @app.get("/api/media")
 def list_media(media_type: str = "podcast", u=Depends(current_user)):
     if media_type not in ("podcast","audiobook","video"): raise HTTPException(400,"Неизвестный тип раздела")
