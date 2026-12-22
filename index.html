@@ -955,6 +955,19 @@ h2{font-size:21px;font-weight:740;letter-spacing:-.4px}
 @media(max-width:600px){.admin-hero{align-items:flex-start;flex-direction:column;padding:19px}.admin-stats{gap:8px}.admin-stat{padding:13px}.admin-row{align-items:flex-start;flex-wrap:wrap}.admin-row-actions{width:100%;justify-content:flex-start}.admin-form-grid{grid-template-columns:1fr}.admin-panel{padding:13px}.artist-stats{gap:8px}}
 
 .track-info a{color:inherit;text-decoration:none}.track-info a:hover{color:var(--green);text-decoration:underline}
+
+.admin-track-filters{display:flex;gap:8px;overflow:auto;padding:3px 0 12px;scrollbar-width:thin}
+.admin-track-filters .admin-tab{display:inline-flex;align-items:center;gap:9px}
+.admin-track-filters .admin-tab span{background:#ffffff14;border-radius:20px;padding:2px 7px;font-size:10px}
+.admin-track-title{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.admin-track-title b{overflow-wrap:anywhere}
+.admin-row-actions{max-width:100%}
+.admin-row-actions button{white-space:nowrap}
+#adminTrackSearch{flex:1;min-width:220px}
+.mobile-nav{overflow-x:auto;scrollbar-width:none}
+.mobile-nav::-webkit-scrollbar{display:none}
+@media(max-width:850px){.mobile-nav button{flex:0 0 auto;min-width:46px}.mobile-nav{justify-content:flex-start;gap:8px;padding:7px 10px}}
+
 </style>
 </head>
 <body>
@@ -1034,6 +1047,7 @@ h2{font-size:21px;font-weight:740;letter-spacing:-.4px}
   <button data-page="discover" onclick="go('discover')"><span>✺</span><small>Тебе</small></button>
   <button data-page="favorites" onclick="go('favorites')"><span>♥</span><small>Любимое</small></button>
   <button data-page="profile" onclick="go('profile')"><span>◉</span><small>Профиль</small></button>
+  <button data-page="admin" class="hidden" id="adminMobileNav" onclick="go('admin')"><span>⚙</span><small>Админ</small></button>
  </nav>
 
  <footer class="player">
@@ -1521,6 +1535,7 @@ async function enter(){
  $("topName").textContent=user.username;
  $("topAvatar").innerHTML=user.avatar?('<img src="'+fileURL(user.avatar)+'">'):esc(user.username[0].toUpperCase());
  $("adminNav").classList.toggle("hidden",user.role!=="admin");
+ $("adminMobileNav")?.classList.toggle("hidden",user.role!=="admin");
  await renderLibrary();
  await go("home",null,false);
  if(getSocial("party",null))startPartySync();
@@ -1555,6 +1570,7 @@ async function refreshUser(strict=true){
  $("topName").textContent=user.username;
  $("topAvatar").innerHTML=user.avatar?('<img src="'+fileURL(user.avatar)+'">'):esc(user.username[0].toUpperCase());
  $("adminNav").classList.toggle("hidden",user.role!=="admin");
+ $("adminMobileNav")?.classList.toggle("hidden",user.role!=="admin");
  await renderLibrary();
 }
 async function logout(){
@@ -1652,7 +1668,7 @@ async function render(p,arg){
    '<div class="section-head"><h2>Плейлисты</h2><button onclick="createPlaylist()">＋ Создать</button></div>'+
    '<div class="cards">'+playlists.slice(0,8).map(x=>'<div class="card" onclick="go(&quot;playlist&quot;,'+x.id+')"><div class="cover">'+svgIcon("playlist")+'</div><b>'+esc(x.name)+'</b><small>'+(x.trackIds||[]).length+' треков</small></div>').join("")+(playlists.length?'':empty("Пока нет плейлистов","Создай первый плейлист и добавляй в него любимую музыку."))+'</div>'+
    '<div class="section-head"><h2>Любимые треки</h2><button onclick="go(&quot;favorites&quot;)">Все</button></div><div class="tracks">'+favorites.slice(0,6).map((t,i)=>trackHTML(t,i)).join("")+(favorites.length?'':empty("Здесь будет любимая музыка","Нажимай ♥ рядом с треком."))+'</div>'+
-   '<div class="section-head"><div><h2>Загружено тобой</h2><p class="sub">Здесь видно решение модерации по каждой песне.</p></div></div><div class="admin-list">'+ownTracks.slice(0,30).map(t=>t.status==="approved"?'<div class="admin-row"><div class="admin-row-main"><b>'+esc(t.title)+'</b><small>'+esc(t.artist)+' · '+Number(t.playCount||0).toLocaleString("ru-RU")+' прослушиваний</small></div><span class="admin-pill good">Опубликован</span></div>':'<div class="admin-row"><div class="admin-row-main"><b>'+esc(t.title)+'</b><small>'+esc(t.artist)+' · '+(t.status==="rejected"?"Причина: "+esc(t.moderationNote||"Не указана"):"Ожидает решения модератора.")+'</small></div><span class="admin-pill '+(t.status==="rejected"?"bad":"warn")+'">'+(t.status==="rejected"?"Отклонён":"На проверке")+'</span></div>').join("")+(ownTracks.length?'':'<div class="admin-empty">Ты ещё не загружал музыку.</div>')+'</div>';
+   '<div class="section-head"><div><h2>Загружено тобой</h2><p class="sub">Управляй своими песнями и следи за решениями модерации.</p></div></div><div class="admin-list">'+ownTracks.slice(0,60).map(t=>'<div class="admin-row"><div class="admin-row-main"><div class="admin-track-title"><b>'+esc(t.title)+'</b><span class="admin-pill '+(t.status==="approved"?"good":t.status==="rejected"?"bad":"warn")+'">'+(t.status==="approved"?"Опубликован":t.status==="rejected"?"Отклонён":"На проверке")+'</span></div><small>'+esc(t.artist)+' · '+(t.status==="approved"?Number(t.playCount||0).toLocaleString("ru-RU")+" прослушиваний":t.status==="rejected"?"Причина: "+esc(t.moderationNote||"Не указана"):"Ожидает решения модератора.")+'</small></div><div class="admin-row-actions">'+(t.status==="approved"?'<button class="btn2" onclick="playTrack('+t.id+')">▶ Слушать</button>':'')+'<button class="danger" onclick="deleteTrack('+t.id+')">Удалить</button></div></div>').join("")+(ownTracks.length?'':'<div class="admin-empty">Ты ещё не загружал музыку.</div>')+'</div>';
  }else if(p==="playlists"){
   await renderPlaylistFoldersPage();
  }else if(p==="favorites"){
@@ -1901,11 +1917,49 @@ function adminRenderSection(tab){
 function adminRenderModeration(){
  const tracks=window.spotidyAdminCache?.overview?.tracks||[];
  const pending=tracks.filter(t=>(t.review_status||(t.approved?"approved":"pending"))==="pending");
- const rejected=tracks.filter(t=>t.review_status==="rejected");
+ const rejected=tracks.filter(t=>(t.review_status||(t.approved?"approved":"pending"))==="rejected");
  const approved=tracks.filter(t=>t.approved);
- return '<div class="admin-toolbar"><div><h2>Очередь модерации</h2><p class="sub">Прослушай каждую загрузку, затем одобри или отклони её.</p></div><div class="row"><span class="admin-pill warn">На проверке: '+pending.length+'</span><span class="admin-pill good">Опубликовано: '+approved.length+'</span><span class="admin-pill bad">Отклонено: '+rejected.length+'</span></div></div>'+
-  (pending.length?'<div class="admin-list">'+pending.map(t=>'<article class="admin-row"><div class="admin-row-main"><b>'+esc(t.title)+' — '+esc(t.artist)+'</b><small>Автор: '+esc(t.owner_name)+' · Загружен: '+adminDate(t.created)+' · Прослушиваний: '+Number(t.play_count||0)+'</small><small>'+esc(t.album||"Без альбома")+' · '+esc(t.genre||"Жанр не указан")+'</small></div><div class="admin-row-actions"><button class="btn2" onclick="adminPreviewTrack('+adminIdArg(t.id)+')">▶ Прослушать</button><button class="btn" onclick="adminSetTrackStatus('+adminIdArg(t.id)+',true)">✓ Одобрить</button><button class="danger" onclick="adminSetTrackStatus('+adminIdArg(t.id)+',false)">Отклонить</button></div></article>').join("")+'</div>':'<div class="admin-empty">Новых треков нет. Когда пользователи загрузят музыку, она появится здесь.</div>')+
-  '<div class="admin-panel"><div class="admin-panel-head"><h2>Последние решения</h2></div><div class="admin-list">'+tracks.filter(t=>t.review_status==="rejected"||t.approved).slice(0,12).map(t=>'<div class="admin-row"><div class="admin-row-main"><b>'+esc(t.title)+' — '+esc(t.artist)+'</b><small>'+esc(t.owner_name)+' · '+adminDate(t.created)+'</small></div><span class="admin-pill '+(t.approved?'good':'bad')+'">'+(t.approved?'Одобрено':'Отклонено')+'</span><div class="admin-row-actions">'+(t.approved?'<button class="btn2" onclick="adminPreviewTrack('+adminIdArg(t.id)+')">Слушать</button>':'<button class="btn2" onclick="adminSetTrackStatus('+adminIdArg(t.id)+',true)">Одобрить повторно</button>')+'</div></div>').join("")+'</div></div>';
+ const filter=window.spotidyAdminTrackFilter||"pending";
+ const query=String(window.spotidyAdminTrackQuery||"").trim().toLowerCase();
+ let visible=tracks.filter(t=>{
+  const status=t.review_status||(t.approved?"approved":"pending");
+  return (filter==="all"||status===filter)&&(!query||(t.title+" "+t.artist+" "+t.owner_name+" "+(t.album||"")).toLowerCase().includes(query));
+ });
+ visible.sort((a,b)=>(Number(b.created)||0)-(Number(a.created)||0));
+ const filters=[["pending","На проверке",pending.length],["approved","Опубликованные",approved.length],["rejected","Отклонённые",rejected.length],["all","Все треки",tracks.length]];
+ const rows=visible.map(t=>{
+  const status=t.review_status||(t.approved?"approved":"pending");
+  const pill=status==="approved"?'<span class="admin-pill good">Опубликован</span>':status==="rejected"?'<span class="admin-pill bad">Отклонён</span>':'<span class="admin-pill warn">На проверке</span>';
+  const mainAction=status==="pending"
+   ?'<button class="btn" onclick="adminSetTrackStatus('+adminIdArg(t.id)+',true)">Одобрить</button><button class="danger" onclick="adminSetTrackStatus('+adminIdArg(t.id)+',false)">Отклонить</button>'
+   :status==="approved"
+    ?'<button class="btn2" onclick="adminSetTrackStatus('+adminIdArg(t.id)+',false)">Снять с публикации</button>'
+    :'<button class="btn" onclick="adminSetTrackStatus('+adminIdArg(t.id)+',true)">Опубликовать снова</button>';
+  return '<article class="admin-row"><div class="admin-row-main"><div class="admin-track-title"><b>'+esc(t.title)+' — '+esc(t.artist)+'</b>'+pill+'</div><small>Автор: '+esc(t.owner_name)+' · Добавлен: '+adminDate(t.created)+' · '+Number(t.play_count||0).toLocaleString("ru-RU")+' прослушиваний</small><small>'+esc(t.album||"Без альбома")+' · '+esc(t.genre||"Жанр не указан")+(status==="rejected"&&t.moderation_note?' · Причина: '+esc(t.moderation_note):'')+'</small></div><div class="admin-row-actions"><button class="btn2" onclick="adminPreviewTrack('+adminIdArg(t.id)+')">▶ Слушать</button>'+mainAction+'<button class="danger" onclick="adminDeleteCloudTrack('+adminIdArg(t.id)+')">Удалить</button></div></article>';
+ }).join("");
+ return '<div class="admin-toolbar"><div><h2>Управление музыкой</h2><p class="sub">Одобренные песни остаются в списке «Опубликованные» и доступны для дальнейшего управления.</p></div><div class="row"><span class="admin-pill warn">На проверке: '+pending.length+'</span><span class="admin-pill good">Опубликовано: '+approved.length+'</span><span class="admin-pill bad">Отклонено: '+rejected.length+'</span></div></div>'+
+  '<div class="admin-track-filters">'+filters.map(x=>'<button class="admin-tab '+(filter===x[0]?'active':'')+'" onclick="adminSetModerationFilter('+adminIdArg(x[0])+')">'+x[1]+' <span>'+x[2]+'</span></button>').join("")+'</div>'+
+  '<div class="admin-toolbar"><input class="admin-search" id="adminTrackSearch" placeholder="Поиск по песне, исполнителю или автору…" value="'+esc(window.spotidyAdminTrackQuery||"")+'" oninput="adminSearchTracks(this.value)"><span class="admin-note">Показано '+visible.length+' из '+tracks.length+'</span></div>'+
+  (rows?'<div class="admin-list">'+rows+'</div>':'<div class="admin-empty">'+(query?'По запросу ничего не найдено.':filter==="pending"?"Новых треков на проверке нет.":"В этой категории пока нет песен.")+'</div>');
+}
+function adminSetModerationFilter(filter){
+ window.spotidyAdminTrackFilter=["pending","approved","rejected","all"].includes(filter)?filter:"pending";
+ adminPaint();
+}
+function adminSearchTracks(query){
+ window.spotidyAdminTrackQuery=String(query||"");
+ const box=$("adminSection");
+ if(box)box.innerHTML=adminRenderModeration();
+ const input=$("adminTrackSearch");
+ if(input){input.focus();input.setSelectionRange(input.value.length,input.value.length)}
+}
+async function adminDeleteCloudTrack(id){
+ if(!confirm("Удалить эту песню из Spotidy навсегда?"))return;
+ try{
+  await apiRequest("/api/admin/tracks/"+encodeURIComponent(id),{method:"DELETE"});
+  toast("Песня удалена.");
+  await renderAdminPanel();
+ }catch(e){toast("Не удалось удалить песню: "+e.message)}
 }
 async function adminPreviewTrack(id){
  try{
