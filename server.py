@@ -75,10 +75,30 @@ def init_db():
         "CREATE INDEX IF NOT EXISTS tracks_created_idx ON tracks(created DESC)",
         "CREATE INDEX IF NOT EXISTS playlists_owner_created_idx ON playlists(owner_id, created DESC)",
         "CREATE INDEX IF NOT EXISTS messages_pair_created_idx ON messages(sender_id, recipient_id, created)",
+        """CREATE TABLE IF NOT EXISTS admin_logs (
+            id BIGSERIAL PRIMARY KEY, actor_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+            actor_name TEXT NOT NULL DEFAULT '', action TEXT NOT NULL,
+            target_type TEXT NOT NULL DEFAULT '', target_id TEXT NOT NULL DEFAULT '',
+            details TEXT NOT NULL DEFAULT '', created BIGINT NOT NULL
+        )""",
+        """CREATE TABLE IF NOT EXISTS announcements (
+            id TEXT PRIMARY KEY, title TEXT NOT NULL, body TEXT NOT NULL,
+            active BOOLEAN NOT NULL DEFAULT TRUE, created BIGINT NOT NULL,
+            updated BIGINT NOT NULL, created_by TEXT REFERENCES users(id) ON DELETE SET NULL
+        )""",
+        """CREATE TABLE IF NOT EXISTS app_settings (
+            key TEXT PRIMARY KEY, value JSONB NOT NULL, updated BIGINT NOT NULL
+        )""",
+        "CREATE INDEX IF NOT EXISTS admin_logs_created_idx ON admin_logs(created DESC)",
+        "CREATE INDEX IF NOT EXISTS announcements_active_created_idx ON announcements(active, created DESC)",
     ]
     with db_conn() as conn:
         for sql in statements:
             conn.execute(sql)
+        conn.execute(
+            "INSERT INTO app_settings(key,value,updated) VALUES('registrations_open','true'::jsonb,%s) ON CONFLICT(key) DO NOTHING",
+            (int(time.time()),)
+        )
 
 init_db()
 
@@ -188,6 +208,17 @@ class AdminUserUpdate(BaseModel):
 class AdminTrackUpdate(BaseModel):
     approved: bool
 
+class AdminAnnouncementBody(BaseModel):
+    title: str = Field(min_length=2, max_length=80)
+    body: str = Field(min_length=2, max_length=800)
+    active: bool = True
+
+class AdminAnnouncementState(BaseModel):
+    active: bool
+
+class AdminSettingsUpdate(BaseModel):
+    registrations_open: Optional[bool] = None
+
 class TrackMeta(BaseModel):
     title: str = Field(min_length=1, max_length=120)
     artist: str = Field(min_length=1, max_length=120)
@@ -227,6 +258,10 @@ def health():
 
 @app.post("/api/register")
 def register(body: AuthBody):
+    with db_conn() as conn:
+        setting = conn.execute("SELECT value FROM app_settings WHERE key='registrations_open'").fetchone()
+    if setting and setting["value"] is False:
+        raise HTTPException(403, "Регистрация временно закрыта администратором Spotidy")
     name = body.username.strip()
     owner = name.casefold() == OWNER_NAME.casefold()
     if owner and (not OWNER_SETUP_KEY or not body.owner_key or not hmac.compare_digest(body.owner_key, OWNER_SETUP_KEY)):
@@ -347,29 +382,219 @@ def require_owner(u):
         raise HTTPException(403, "Только владелец Spotidy может выполнять это действие")
     return u
 
+def write_admin_log(conn, actor, action, target_type="", target_id="", details=""):
+    conn.execute(
+        """INSERT INTO admin_logs(actor_id,actor_name,action,target_type,target_id,details,created)
+           VALUES(%s,%s,%s,%s,%s,%s,%s)""",
+        (actor["id"],actor["username"],action,target_type,target_id,details,int(time.time()))
+    )
+
 @app.get("/api/admin/overview")
 def admin_overview(u=Depends(current_user)):
     require_owner(u)
+    now = int(time.time())
+    today_start = now - (now % 86400)
+    week_start = today_start - 6 * 86400
     with db_conn() as conn:
-        users = conn.execute("SELECT * FROM users ORDER BY created DESC").fetchall()
-        tracks = conn.execute("""SELECT t.id,t.owner_id,u.username AS owner_name,t.title,t.artist,
-            t.approved,t.created FROM tracks t JOIN users u ON u.id=t.owner_id ORDER BY t.created DESC""").fetchall()
+        users = conn.execute(
+            """SELECT u.id,u.username,u.role,u.premium,u.blocked,u.created,
+                      COUNT(DISTINCT t.id)::int AS track_count,
+                      COUNT(DISTINCT p.id)::int AS playlist_count
+               FROM users u
+               LEFT JOIN tracks t ON t.owner_id=u.id
+               LEFT JOIN playlists p ON p.owner_id=u.id
+               GROUP BY u.id ORDER BY u.created DESC"""
+        ).fetchall()
+        tracks = conn.execute(
+            """SELECT t.id,t.owner_id,u.username AS owner_name,t.title,t.artist,t.album,t.genre,
+                      t.approved,t.created
+               FROM tracks t JOIN users u ON u.id=t.owner_id
+               ORDER BY t.created DESC"""
+        ).fetchall()
+        counts = conn.execute(
+            """SELECT
+               (SELECT COUNT(*)::int FROM users) AS users_total,
+               (SELECT COUNT(*)::int FROM users WHERE created >= %s) AS users_today,
+               (SELECT COUNT(*)::int FROM users WHERE created >= %s) AS users_week,
+               (SELECT COUNT(*)::int FROM tracks) AS tracks_total,
+               (SELECT COUNT(*)::int FROM tracks WHERE approved=FALSE) AS tracks_pending,
+               (SELECT COUNT(*)::int FROM tracks WHERE approved=TRUE) AS tracks_approved,
+               (SELECT COUNT(*)::int FROM playlists) AS playlists_total,
+               (SELECT COUNT(*)::int FROM messages) AS messages_total,
+               (SELECT COUNT(*)::int FROM rooms WHERE active=TRUE) AS rooms_active,
+               (SELECT COALESCE(SUM(jsonb_array_length(favorite_ids)),0)::int FROM user_library) AS favorites_total,
+               (pg_database_size(current_database()) / 1048576.0)::numeric(12,2) AS storage_mb""",
+            (today_start,week_start)
+        ).fetchone()
+        weekly_rows = conn.execute(
+            """SELECT to_char(date_trunc('day',to_timestamp(created)),'YYYY-MM-DD') AS day,
+                      COUNT(*)::int AS total
+               FROM users WHERE created >= %s
+               GROUP BY 1 ORDER BY 1""",
+            (week_start,)
+        ).fetchall()
+        settings = conn.execute(
+            "SELECT value FROM app_settings WHERE key='registrations_open'"
+        ).fetchone()
+        top_uploaders = conn.execute(
+            """SELECT u.username,COUNT(t.id)::int AS total
+               FROM users u JOIN tracks t ON t.owner_id=u.id
+               GROUP BY u.id ORDER BY total DESC,u.username LIMIT 5"""
+        ).fetchall()
+    weekly_map = {x["day"]:int(x["total"]) for x in weekly_rows}
+    weekly = []
+    for offset in range(6,-1,-1):
+        stamp = today_start - offset * 86400
+        day = time.strftime("%Y-%m-%d",time.gmtime(stamp))
+        weekly.append({"day":day,"total":weekly_map.get(day,0)})
     return {
-        "users": [{"id":x["id"],"username":x["username"],"role":x["role"],"premium":bool(x["premium"]),"blocked":bool(x["blocked"]),"created":x["created"]} for x in users],
-        "tracks": [{"id":x["id"],"owner_id":x["owner_id"],"owner_name":x["owner_name"],"title":x["title"],"artist":x["artist"],"approved":bool(x["approved"]),"created":x["created"]} for x in tracks]
+        "stats":dict(counts or {}),
+        "weekly":weekly,
+        "top_uploaders":[{"username":x["username"],"total":int(x["total"])} for x in top_uploaders],
+        "registrations_open":True if not settings else bool(settings["value"]),
+        "users":[
+            {"id":x["id"],"username":x["username"],"role":x["role"],
+             "premium":bool(x["premium"]),"blocked":bool(x["blocked"]),
+             "created":x["created"],"track_count":int(x["track_count"] or 0),
+             "playlist_count":int(x["playlist_count"] or 0)}
+            for x in users
+        ],
+        "tracks":[
+            {"id":x["id"],"owner_id":x["owner_id"],"owner_name":x["owner_name"],
+             "title":x["title"],"artist":x["artist"],"album":x["album"],
+             "genre":x["genre"],"approved":bool(x["approved"]),"created":x["created"]}
+            for x in tracks
+        ]
     }
+
+@app.get("/api/admin/activity")
+def admin_activity(limit: int = 100, u=Depends(current_user)):
+    require_owner(u)
+    limit = max(1,min(int(limit),250))
+    with db_conn() as conn:
+        rows = conn.execute(
+            """SELECT id,actor_name,action,target_type,target_id,details,created
+               FROM admin_logs ORDER BY created DESC,id DESC LIMIT %s""",
+            (limit,)
+        ).fetchall()
+    return [
+        {"id":x["id"],"actor_name":x["actor_name"],"action":x["action"],
+         "target_type":x["target_type"],"target_id":x["target_id"],
+         "details":x["details"],"created":x["created"]}
+        for x in rows
+    ]
+
+@app.get("/api/admin/announcements")
+def admin_list_announcements(u=Depends(current_user)):
+    require_owner(u)
+    with db_conn() as conn:
+        rows = conn.execute(
+            """SELECT id,title,body,active,created,updated
+               FROM announcements ORDER BY created DESC LIMIT 100"""
+        ).fetchall()
+    return [
+        {"id":x["id"],"title":x["title"],"body":x["body"],
+         "active":bool(x["active"]),"created":x["created"],"updated":x["updated"]}
+        for x in rows
+    ]
+
+@app.get("/api/announcements")
+def public_announcements():
+    with db_conn() as conn:
+        rows = conn.execute(
+            """SELECT id,title,body,created FROM announcements
+               WHERE active=TRUE ORDER BY created DESC LIMIT 3"""
+        ).fetchall()
+    return [
+        {"id":x["id"],"title":x["title"],"body":x["body"],"created":x["created"]}
+        for x in rows
+    ]
+
+@app.post("/api/admin/announcements")
+def admin_create_announcement(body: AdminAnnouncementBody, u=Depends(current_user)):
+    require_owner(u)
+    now = int(time.time())
+    announcement_id = str(uuid.uuid4())
+    with db_conn() as conn:
+        conn.execute(
+            """INSERT INTO announcements(id,title,body,active,created,updated,created_by)
+               VALUES(%s,%s,%s,%s,%s,%s,%s)""",
+            (announcement_id,body.title.strip(),body.body.strip(),body.active,now,now,u["id"])
+        )
+        write_admin_log(conn,u,"Создано объявление","Объявление",announcement_id,body.title.strip())
+    return {"ok":True,"id":announcement_id}
+
+@app.put("/api/admin/announcements/{announcement_id}")
+def admin_update_announcement(announcement_id: str, body: AdminAnnouncementState, u=Depends(current_user)):
+    require_owner(u)
+    with db_conn() as conn:
+        row = conn.execute(
+            """UPDATE announcements SET active=%s,updated=%s
+               WHERE id=%s RETURNING title""",
+            (body.active,int(time.time()),announcement_id)
+        ).fetchone()
+        if not row:
+            raise HTTPException(404,"Объявление не найдено")
+        write_admin_log(conn,u,"Изменён статус объявления","Объявление",announcement_id,
+                        ("Опубликовано: " if body.active else "Скрыто: ")+row["title"])
+    return {"ok":True}
+
+@app.delete("/api/admin/announcements/{announcement_id}")
+def admin_delete_announcement(announcement_id: str, u=Depends(current_user)):
+    require_owner(u)
+    with db_conn() as conn:
+        row = conn.execute(
+            "DELETE FROM announcements WHERE id=%s RETURNING title",
+            (announcement_id,)
+        ).fetchone()
+        if not row:
+            raise HTTPException(404,"Объявление не найдено")
+        write_admin_log(conn,u,"Удалено объявление","Объявление",announcement_id,row["title"])
+    return {"ok":True}
+
+@app.get("/api/admin/settings")
+def admin_get_settings(u=Depends(current_user)):
+    require_owner(u)
+    with db_conn() as conn:
+        row = conn.execute(
+            "SELECT value FROM app_settings WHERE key='registrations_open'"
+        ).fetchone()
+    return {"registrations_open":True if not row else bool(row["value"])}
+
+@app.put("/api/admin/settings")
+def admin_update_settings(body: AdminSettingsUpdate, u=Depends(current_user)):
+    require_owner(u)
+    if body.registrations_open is None:
+        raise HTTPException(400,"Нет настроек для сохранения")
+    with db_conn() as conn:
+        conn.execute(
+            """INSERT INTO app_settings(key,value,updated)
+               VALUES('registrations_open',%s,%s)
+               ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,updated=EXCLUDED.updated""",
+            (Jsonb(body.registrations_open),int(time.time()))
+        )
+        write_admin_log(conn,u,"Изменены настройки","Настройки","registrations_open",
+                        "Регистрация "+("открыта" if body.registrations_open else "закрыта"))
+    return {"ok":True,"registrations_open":body.registrations_open}
 
 @app.put("/api/admin/users/{user_id}")
 def admin_update_user(user_id: str, body: AdminUserUpdate, u=Depends(current_user)):
     require_owner(u)
     if body.premium is None and body.blocked is None:
         raise HTTPException(400, "Нет изменений для сохранения")
+    if user_id == u["id"] and body.blocked is True:
+        raise HTTPException(400,"Нельзя заблокировать собственный аккаунт")
     with db_conn() as conn:
         updated = conn.execute(
             """UPDATE users SET premium=COALESCE(%s,premium), blocked=COALESCE(%s,blocked)
                WHERE id=%s RETURNING *""",
             (body.premium,body.blocked,user_id)
         ).fetchone()
+        if updated:
+            changes = []
+            if body.premium is not None: changes.append("Premium: "+("включён" if body.premium else "выключен"))
+            if body.blocked is not None: changes.append("Статус: "+("заблокирован" if body.blocked else "активен"))
+            write_admin_log(conn,u,"Изменён пользователь","Пользователь",user_id,", ".join(changes))
     if not updated:
         raise HTTPException(404, "Пользователь не найден")
     return public_user(updated) | {"blocked": bool(updated["blocked"])}
@@ -378,17 +603,22 @@ def admin_update_user(user_id: str, body: AdminUserUpdate, u=Depends(current_use
 def admin_update_track(track_id: str, body: AdminTrackUpdate, u=Depends(current_user)):
     require_owner(u)
     with db_conn() as conn:
-        cur = conn.execute("UPDATE tracks SET approved=%s WHERE id=%s", (body.approved,track_id))
-        if cur.rowcount == 0:
+        row = conn.execute(
+            "UPDATE tracks SET approved=%s WHERE id=%s RETURNING title,artist",
+            (body.approved,track_id)
+        ).fetchone()
+        if not row:
             raise HTTPException(404, "Трек не найден")
+        write_admin_log(conn,u,"Изменён статус трека","Трек",track_id,
+                        ("Опубликован: " if body.approved else "Скрыт: ")+row["title"]+" — "+row["artist"])
     return {"ok": True}
 
 @app.delete("/api/admin/tracks/{track_id}")
 def admin_delete_track(track_id: str, u=Depends(current_user)):
     require_owner(u)
     with db_conn() as conn:
-        cur = conn.execute("DELETE FROM tracks WHERE id=%s", (track_id,))
-        if cur.rowcount == 0:
+        row = conn.execute("DELETE FROM tracks WHERE id=%s RETURNING title,artist", (track_id,)).fetchone()
+        if not row:
             raise HTTPException(404, "Трек не найден")
         conn.execute(
             """UPDATE playlists SET track_ids=COALESCE(
@@ -402,6 +632,7 @@ def admin_delete_track(track_id: str, u=Depends(current_user)):
                (SELECT jsonb_agg(v) FROM jsonb_array_elements_text(history_ids) AS x(v) WHERE v<>%s),
                '[]'::jsonb)""", (track_id,track_id)
         )
+        write_admin_log(conn,u,"Удалён трек","Трек",track_id,row["title"]+" — "+row["artist"])
     return {"ok": True}
 
 @app.get("/api/users")
