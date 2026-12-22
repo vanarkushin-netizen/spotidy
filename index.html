@@ -83,8 +83,9 @@ h1{font-size:30px;margin:0 0 8px}h2{font-size:22px;margin:0}
 .track-play{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;min-width:32px;border:0;border-radius:50%;background:transparent;color:#d7d7d7;cursor:pointer}
 .track-play:hover{background:#ffffff18;color:var(--green)}
 .track-play .svg-ico{width:17px;height:17px}
-.track-info{cursor:default}
-.track-card{cursor:default}
+.track-info{cursor:pointer}
+.track-info:hover b{color:var(--green)}
+.track-card{cursor:pointer}
 .queue-item{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:7px}
 .queue-item:hover{background:#ffffff0d}
 .queue-item-title{flex:1;min-width:0;color:white;line-height:1.4}
@@ -1228,9 +1229,8 @@ function trackHTML(t,i,own=false){
    ? `<span class="offline-action is-saved" title="Файл уже хранится на этом устройстве">${svgIcon("check")}<span>На устройстве</span></span>`
    : `<button class="offline-action" onclick="downloadOffline(${t.id})" title="Скачать трек для офлайн-прослушивания">${svgIcon("download")}<span>Скачать</span></button>`;
  return `<div class="track"><span style="color:#aaa">${i+1}</span><img src="${t.cover?fileURL(t.cover):""}" onerror="this.style.visibility='hidden'">
- <div class="track-info"><b>${esc(t.title)}${offline?` <span class="offline-mark">${svgIcon("download")} ОФЛАЙН</span>`:""}</b><small>${esc(t.artist||"Неизвестный исполнитель")}${t.ownerName?" · "+esc(t.ownerName):""}</small></div>
+ <div class="track-info" onclick="selectTrack(${t.id})"><b>${esc(t.title)}${offline?` <span class="offline-mark">${svgIcon("download")} ОФЛАЙН</span>`:""}</b><small>${esc(t.artist||"Неизвестный исполнитель")}${t.ownerName?" · "+esc(t.ownerName):""}</small></div>
  <span class="track-time">${fmt(t.duration)}</span><div class="track-actions">
- <button class="track-play" onclick="playTrack(${t.id})" title="Воспроизвести ${esc(t.title)}" aria-label="Воспроизвести ${esc(t.title)}">${svgIcon("play")}</button>
  ${offlineAction}
  <button class="icon ${(user.favorites||[]).includes(t.id)?"liked":""}" data-like-id="${t.id}" onclick="like(${t.id})" title="В избранное">${svgIcon("heart",(user.favorites||[]).includes(t.id))}</button>
  <button class="icon extra" onclick="playlistMenu(${t.id})" title="Добавить в плейлист">＋</button>
@@ -1238,7 +1238,7 @@ function trackHTML(t,i,own=false){
  </div></div>`;
 }
 function card(t){
- return `<div class="card track-card"><div class="cover">${imageHTML(t.cover)}</div><b>${esc(t.title)}</b><small>${esc(t.artist)}</small><button class="card-play" onclick="playTrack(${t.id})" title="Воспроизвести" aria-label="Воспроизвести">${svgIcon("play")}</button></div>`;
+ return `<div class="card track-card" onclick="selectTrack(${t.id})"><div class="cover">${imageHTML(t.cover)}</div><b>${esc(t.title)}</b><small>${esc(t.artist)}</small></div>`;
 }
 function listCard(p){return `<div class="library-item" onclick="go('playlist',${p.id})"><div class="lib-icon">♫</div><div><b>${esc(p.name)}</b><small>Плейлист</small></div></div>`}
 async function renderLibrary(){
@@ -1314,7 +1314,7 @@ async function render(p,arg){
   c.innerHTML=`<h1>Мои плейлисты</h1><button class="btn" onclick="createPlaylist()">＋ Создать плейлист</button><div class="cards" style="margin-top:20px">${ps.map(x=>`<div class="card" onclick="go('playlist',${x.id})"><div class="cover">♫</div><b>${esc(x.name)}</b><small>${(x.trackIds||[]).length} треков</small></div>`).join("")||empty("Плейлистов пока нет","Создай свой первый плейлист.")}</div>`;
  }else if(p==="favorites"){
   let fav=ts.filter(t=>(user.favorites||[]).includes(t.id));
-  c.innerHTML=`<h1>♥ Любимые треки</h1><p class="sub">Твоя коллекция любимой музыки.</p><button class="btn" onclick="playFavorites()">▶ Слушать всё</button><div class="tracks" style="margin-top:15px">${fav.map((t,i)=>trackHTML(t,i)).join("")||empty("Нет любимых треков","Нажми ♥ рядом с песней.")}</div>`;
+  c.innerHTML=`<h1>♥ Любимые треки</h1><p class="sub">Твоя коллекция любимой музыки.</p><button class="btn" onclick="playFavorites()">Выбрать всё</button><div class="tracks" style="margin-top:15px">${fav.map((t,i)=>trackHTML(t,i)).join("")||empty("Нет любимых треков","Нажми ♥ рядом с песней.")}</div>`;
  }else if(p==="search"){
   c.innerHTML=`<h1>Поиск</h1><p class="sub">Ищи музыку, исполнителей, альбомы и жанры в своей коллекции.</p><div class="field"><input id="pageSearch" placeholder="Название трека, альбома или исполнителя..." oninput="searchPage(this.value)"></div><div id="results"></div>`;
  }else if(p==="upload"){
@@ -1345,7 +1345,7 @@ async function render(p,arg){
  }else if(p==="playlist"){
   let pl=await get("playlists",arg);if(!pl||pl.owner!==user.id)return c.innerHTML=empty("Плейлист не найден","");
   let list=ts.filter(t=>(pl.trackIds||[]).includes(t.id));
-  c.innerHTML=`<h1>♫ ${esc(pl.name)}</h1><p class="sub">${list.length} треков</p><div class="row"><button class="btn" onclick="playPlaylist(${pl.id})">▶ Слушать</button><button class="btn2" onclick="renamePlaylist(${pl.id})">Переименовать</button><button class="danger" onclick="deletePlaylist(${pl.id})">Удалить</button></div><div class="tracks" style="margin-top:20px">${list.map((t,i)=>trackHTML(t,i,true)).join("")||empty("Плейлист пуст","Добавляй песни кнопкой +.")}</div>`;
+  c.innerHTML=`<h1>♫ ${esc(pl.name)}</h1><p class="sub">${list.length} треков</p><div class="row"><button class="btn" onclick="playPlaylist(${pl.id})">Выбрать для плеера</button><button class="btn2" onclick="renamePlaylist(${pl.id})">Переименовать</button><button class="danger" onclick="deletePlaylist(${pl.id})">Удалить</button></div><div class="tracks" style="margin-top:20px">${list.map((t,i)=>trackHTML(t,i,true)).join("")||empty("Плейлист пуст","Добавляй песни кнопкой +.")}</div>`;
  }else if(p==="history"){
   let list=history.map(id=>ts.find(t=>t.id===id)).filter(Boolean);
   c.innerHTML=`<h1>История прослушивания</h1><p class="sub">История аккаунта синхронизируется между устройствами.</p><button class="btn2" onclick="clearHistory()">Очистить историю</button><div class="tracks" style="margin-top:15px">${list.map((t,i)=>trackHTML(t,i)).join("")||empty("История пуста","Включи первый трек.")}</div>`;
@@ -1379,7 +1379,7 @@ async function render(p,arg){
  }else if(p==="album"){
   let a=await get("albums",arg);if(!a)return c.innerHTML=empty("Альбом не найден","");
   let list=ts.filter(t=>t.album===a.name&&t.artist===a.artist);
-  c.innerHTML=`<h1>${esc(a.name)}</h1><p class="sub">${esc(a.artist)}</p><button class="btn" onclick="playIds(${JSON.stringify(list.map(t=>t.id))})">▶ Слушать альбом</button><div class="tracks" style="margin-top:15px">${list.map((t,i)=>trackHTML(t,i)).join("")}</div>`;
+  c.innerHTML=`<h1>${esc(a.name)}</h1><p class="sub">${esc(a.artist)}</p><button class="btn" onclick="playIds(${JSON.stringify(list.map(t=>t.id))})">Выбрать альбом</button><div class="tracks" style="margin-top:15px">${list.map((t,i)=>trackHTML(t,i)).join("")}</div>`;
  }else if(p==="wrapped"){
   let played=history.map(id=>ts.find(t=>t.id===id)).filter(Boolean);
   let counts={};played.forEach(t=>counts[t.artist]=(counts[t.artist]||0)+1);
@@ -1424,7 +1424,7 @@ async function render(p,arg){
     const localByCloud=new Map(ts.filter(t=>t.cloudId).map(t=>[t.cloudId,t]));
     const picks=(data.tracks||[]).map(x=>localByCloud.get(x.id)).filter(Boolean).slice(0,30);
     c.innerHTML=`<div class="section-head"><div><p class="eyebrow">SPOTIDY • BLEND</p><h1>Ты + ${esc(data.friend.username)}</h1><p class="sub">Подборка на основе музыки, которую вы отмечали и слушали.</p></div><button class="btn2" onclick="go('blend',${JSON.stringify(String(arg))})">↻ Обновить Blend</button></div>
-     <div class="panel"><h2>Ваш общий вайб</h2><p class="sub">${(data.top_genres||[]).length?"Жанры: "+data.top_genres.map(esc).join(" · "):"Слушайте музыку и ставьте лайки — подборка станет точнее."}</p><button class="btn" onclick="playIds(${JSON.stringify(picks.map(t=>t.id))})" ${picks.length?"":"disabled"}>▶ Слушать Blend</button></div>
+     <div class="panel"><h2>Ваш общий вайб</h2><p class="sub">${(data.top_genres||[]).length?"Жанры: "+data.top_genres.map(esc).join(" · "):"Слушайте музыку и ставьте лайки — подборка станет точнее."}</p><button class="btn" onclick="playIds(${JSON.stringify(picks.map(t=>t.id))})" ${picks.length?"":"disabled"}>Выбрать в плеере</button></div>
      <div class="tracks">${picks.map((t,i)=>trackHTML(t,i)).join("")||empty("Пока мало данных","Добавьте любимые треки и историю прослушивания.")}</div>`;
    }catch(e){c.innerHTML=empty("Не удалось собрать Blend",esc(e.message));}
   }
@@ -1570,7 +1570,8 @@ async function playFavorites(){playIds(user.favorites||[])}
 async function playIds(ids){
  if(isPartyFollower())return toast("В Jam-комнате музыкой управляет владелец.");
  queue=ids.slice();qi=0;
- if(queue.length)await loadTrack(queue[0]);else toast("В этом списке пока нет треков");
+ if(queue.length){await loadTrack(queue[0],false);toast("Подборка выбрана. Запускай её кнопкой Play в нижнем плеере.");}
+ else toast("В этом списке пока нет треков");
 }
 async function editTrack(id){
  const t=await get("tracks",id);if(!t||t.owner!==user.id)return;
@@ -1617,9 +1618,11 @@ async function like(id){
 
 function likeCurrent(){if(current)like(current.id)}
 function isPartyFollower(){const r=getSocial("party",null);return !!(r&&!r.owner)}
-async function playTrack(id){
+async function selectTrack(id){
  if(isPartyFollower())return toast("В Jam-комнате музыкой управляет владелец.");
- let ts=await tracks();queue=ts.map(t=>t.id);qi=queue.indexOf(Number(id));await loadTrack(id);
+ let ts=await tracks();queue=ts.map(t=>t.id);qi=queue.indexOf(Number(id));
+ await loadTrack(id,false);
+ if(current?.id===Number(id))toast("Трек выбран. Нажми Play в нижнем плеере.");
 }
 async function loadTrack(id,autoplay=true){
  const requestId=++trackLoadSequence;
@@ -1689,7 +1692,7 @@ function showModal(html){$("modal").innerHTML=html;$("modalBg").classList.remove
 function closeModal(){$("modalBg").classList.add("hidden")}
 async function showQueue(){
  let items=await Promise.all(queue.map(id=>get("tracks",id)));
- showModal(`<h2>Очередь воспроизведения</h2>${items.filter(Boolean).map((t,i)=>`<div class="queue-item"><span class="queue-item-title">${esc(t.title)}<small>${esc(t.artist||"Неизвестный исполнитель")}</small></span><button class="btn2" onclick="qi=${i};loadTrack(${t.id});closeModal()">▶ Включить</button></div>`).join("")||empty("Очередь пуста","Сначала включи трек.")}`);
+ showModal(`<h2>Очередь воспроизведения</h2>${items.filter(Boolean).map((t,i)=>`<div class="queue-item" role="button" tabindex="0" onclick="qi=${i};loadTrack(${t.id},false);closeModal();toast('Трек выбран. Нажми Play в нижнем плеере.')"><span class="queue-item-title">${esc(t.title)}<small>${esc(t.artist||"Неизвестный исполнитель")}</small></span></div>`).join("")||empty("Очередь пуста","Сначала добавь музыку.")}`);
 }
 function showSleep(){
  showModal(`<h2>Таймер сна</h2><p class="sub">Остановить музыку через:</p><button class="btn2" onclick="setSleep(15)">15 минут</button><button class="btn2" onclick="setSleep(30)">30 минут</button><button class="btn2" onclick="setSleep(60)">60 минут</button><button class="btn2" onclick="clearSleep()">Отменить</button>`);
@@ -1787,13 +1790,13 @@ async function playSmartMix(){
  let ts=await tracks();if(!ts.length)return toast("Сначала загрузи музыку");
  let seed=current||ts[0],same=ts.filter(t=>t.genre&&t.genre===seed.genre),mix=[seed,...same.filter(t=>t.id!==seed.id)];
  if(mix.length<3)mix=ts.slice().sort(()=>Math.random()-.5);
- await playIds(mix.map(t=>t.id));toast("AI DJ запустил персональный микс");
+ await playIds(mix.map(t=>t.id));toast("AI DJ подготовил микс. Запусти его нижним плеером.");
 }
 async function startRadio(genre){
  let ts=await tracks(),list=genre==="Все жанры"?ts:ts.filter(t=>t.genre===genre);
  list=list.slice().sort(()=>Math.random()-.5);
  if(!list.length)return toast("В этом жанре пока нет треков");
- await playIds(list.map(t=>t.id));toast("Spotidy Radio запущено");
+ await playIds(list.map(t=>t.id));toast("Spotidy Radio подготовило подборку. Запусти её нижним плеером.");
 }
 async function addFriend(){
  let n=$("friendName")?.value.trim();if(!n)return toast("Введи имя друга");
