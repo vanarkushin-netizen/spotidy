@@ -1,5 +1,6 @@
 import os, secrets, hashlib, hmac, base64, json, time, uuid, urllib.parse, urllib.request, urllib.error
 import re
+import unicodedata
 import jwt
 from contextlib import contextmanager
 from typing import Optional
@@ -20,6 +21,64 @@ if not DATABASE_URL:
 def db_conn():
     with psycopg.connect(DATABASE_URL, row_factory=dict_row, connect_timeout=10) as conn:
         yield conn
+
+
+def normalize_track_key(value):
+    normalized = unicodedata.normalize("NFKC", str(value or "")).casefold()
+    key = "".join(ch for ch in normalized if ch.isalnum())
+    return key or "untitled"
+
+
+def strip_mp3_metadata(raw):
+    data = bytes(raw or b"")
+    # Remove ID3v2 tags from the beginning; their size is sync-safe.
+    while len(data) >= 10 and data[:3] == b"ID3":
+        size_bytes = data[6:10]
+        if any(value & 0x80 for value in size_bytes):
+            break
+        tag_size = ((size_bytes[0] & 0x7f) << 21) | ((size_bytes[1] & 0x7f) << 14) | ((size_bytes[2] & 0x7f) << 7) | (size_bytes[3] & 0x7f)
+        total = 10 + tag_size
+        if total > len(data):
+            break
+        data = data[total:]
+
+    # Remove common trailing tags, leaving the MP3 frame stream intact.
+    changed = True
+    while changed:
+        changed = False
+        if len(data) >= 128 and data[-128:-125] == b"TAG":
+            data = data[:-128]
+            changed = True
+            if len(data) >= 227 and data[-227:-223] == b"TAG+":
+                data = data[:-227]
+                changed = True
+            continue
+        if len(data) >= 32 and data[-32:-24] == b"APETAGEX":
+            tag_size = int.from_bytes(data[-20:-16], "little", signed=False)
+            if 32 <= tag_size <= len(data):
+                data = data[:-tag_size]
+                changed = True
+                continue
+        if len(data) >= 15 and data[-9:] == b"LYRICS200":
+            size_part = data[-15:-9]
+            if size_part.isdigit():
+                tag_size = int(size_part.decode("ascii")) + 15
+                if 15 <= tag_size <= len(data):
+                    tag_start = len(data) - tag_size
+                    marker = data.rfind(b"LYRICSBEGIN", tag_start, len(data) - 15)
+                    data = data[:marker] if marker >= 0 else data[:tag_start]
+                    changed = True
+    return data
+
+
+def track_audio_fingerprint(raw, audio_type):
+    audio_bytes = bytes(raw or b"")
+    if (audio_type or "").lower() in {"audio/mpeg", "audio/mp3"}:
+        stripped = strip_mp3_metadata(audio_bytes)
+        if stripped:
+            audio_bytes = stripped
+    return hashlib.sha256(audio_bytes).hexdigest()
+
 
 def init_db():
     statements = [
@@ -45,6 +104,14 @@ def init_db():
             audio_data BYTEA NOT NULL, audio_type TEXT NOT NULL, cover_data BYTEA, cover_type TEXT,
             created BIGINT NOT NULL, approved BOOLEAN NOT NULL DEFAULT TRUE
         )""",
+        """CREATE TABLE IF NOT EXISTS track_upload_fingerprints (
+            audio_fingerprint TEXT PRIMARY KEY, created BIGINT NOT NULL
+        )""",
+        """CREATE TABLE IF NOT EXISTS track_upload_titles (
+            title_key TEXT NOT NULL, artist_key TEXT NOT NULL, created BIGINT NOT NULL,
+            PRIMARY KEY(title_key,artist_key)
+        )""",
+        "CREATE INDEX IF NOT EXISTS track_upload_titles_artist_idx ON track_upload_titles(artist_key)",
         "ALTER TABLE tracks ADD COLUMN IF NOT EXISTS play_count BIGINT NOT NULL DEFAULT 0",
         "ALTER TABLE tracks ADD COLUMN IF NOT EXISTS review_status TEXT NOT NULL DEFAULT 'approved'",
         "ALTER TABLE tracks ADD COLUMN IF NOT EXISTS moderation_note TEXT NOT NULL DEFAULT ''",
@@ -128,6 +195,25 @@ def init_db():
             "INSERT INTO app_settings(key,value,updated) VALUES('registrations_open','true'::jsonb,%s) ON CONFLICT(key) DO NOTHING",
             (int(time.time()),)
         )
+        guard_migration = conn.execute("SELECT value FROM app_settings WHERE key='track_upload_guard_backfill_v1'").fetchone()
+        if not guard_migration:
+            with conn.cursor(name="spotidy_track_guard_backfill") as cursor:
+                cursor.execute("SELECT title,artist,audio_data,audio_type,created FROM tracks ORDER BY created ASC")
+                while True:
+                    batch = cursor.fetchmany(20)
+                    if not batch:
+                        break
+                    for row in batch:
+                        fingerprint = track_audio_fingerprint(row["audio_data"], row["audio_type"])
+                        title_key = normalize_track_key(row["title"])
+                        artist_key = normalize_track_key(row["artist"])
+                        created = int(row["created"] or time.time())
+                        conn.execute("INSERT INTO track_upload_fingerprints(audio_fingerprint,created) VALUES(%s,%s) ON CONFLICT DO NOTHING", (fingerprint,created))
+                        conn.execute("INSERT INTO track_upload_titles(title_key,artist_key,created) VALUES(%s,%s,%s) ON CONFLICT DO NOTHING", (title_key,artist_key,created))
+            conn.execute(
+                "INSERT INTO app_settings(key,value,updated) VALUES('track_upload_guard_backfill_v1','true'::jsonb,%s) ON CONFLICT(key) DO NOTHING",
+                (int(time.time()),)
+            )
 
 init_db()
 
@@ -705,7 +791,8 @@ def list_artists(u=Depends(current_user)):
         rows = conn.execute(
             """SELECT users.id,users.username,users.artist_name,users.artist_bio,
                       users.avatar,users.banner,users.created,COUNT(tracks.id)::int AS track_count,
-                      COALESCE(SUM(tracks.play_count),0)::bigint AS total_plays
+                      COALESCE(SUM(tracks.play_count),0)::bigint AS total_plays,
+                      (SELECT COUNT(*)::int FROM artist_follows WHERE artist_id=users.id) AS follower_count
                FROM users LEFT JOIN tracks ON tracks.owner_id=users.id AND tracks.approved=TRUE
                WHERE users.blocked=FALSE AND
                      (users.artist_name<>'' OR EXISTS(
@@ -715,7 +802,7 @@ def list_artists(u=Depends(current_user)):
     return [{"id":x["id"],"username":x["username"],"artist_name":x["artist_name"],
         "artist_bio":x["artist_bio"],"avatar":x["avatar"],"banner":x["banner"],
         "created":x["created"],"track_count":int(x["track_count"] or 0),
-        "total_plays":int(x["total_plays"] or 0)} for x in rows]
+        "total_plays":int(x["total_plays"] or 0),"follower_count":int(x["follower_count"] or 0)} for x in rows]
 
 @app.get("/api/artists/{artist_id}")
 def get_artist(artist_id: str, u=Depends(current_user)):
@@ -732,9 +819,11 @@ def get_artist(artist_id: str, u=Depends(current_user)):
             """SELECT COUNT(*)::int AS track_count,COALESCE(SUM(play_count),0)::bigint AS total_plays
                FROM tracks WHERE owner_id=%s AND approved=TRUE""",(artist_id,)
         ).fetchone()
+        followers=conn.execute("SELECT COUNT(*)::int AS amount FROM artist_follows WHERE artist_id=%s",(artist_id,)).fetchone()
     return {"artist":public_user(artist),"track_count":int(stats["track_count"] or 0),
-        "total_plays":int(stats["total_plays"] or 0),
+        "total_plays":int(stats["total_plays"] or 0),"follower_count":int(followers["amount"] or 0),
         "tracks":[catalog_track_payload(x) for x in tracks]}
+
 
 @app.get("/api/users")
 def list_users(u=Depends(current_user)):
@@ -956,6 +1045,9 @@ async def upload_track(meta: str = Form(...), audio: UploadFile=File(...), cover
     raw = await audio.read(25*1024*1024+1)
     if len(raw) > 25*1024*1024:
         raise HTTPException(413, "Максимальный размер аудио — 25 МБ")
+    audio_fingerprint = track_audio_fingerprint(raw, audio_type)
+    title_key = normalize_track_key(data.title)
+    artist_key = normalize_track_key(data.artist)
     cover_raw, cover_type = None, None
     if cover:
         cover_raw = await cover.read(5*1024*1024+1)
@@ -967,6 +1059,18 @@ async def upload_track(meta: str = Form(...), audio: UploadFile=File(...), cover
     tid = str(uuid.uuid4())
     now = int(time.time())
     with db_conn() as conn:
+        fingerprint_added = conn.execute(
+            "INSERT INTO track_upload_fingerprints(audio_fingerprint,created) VALUES(%s,%s) ON CONFLICT DO NOTHING RETURNING audio_fingerprint",
+            (audio_fingerprint,now)
+        ).fetchone()
+        if not fingerprint_added:
+            raise HTTPException(409, "Этот аудиофайл уже загружали в Spotidy. Переименование файла, изменение обложки или MP3-тегов не сделает его новым треком.")
+        title_added = conn.execute(
+            "INSERT INTO track_upload_titles(title_key,artist_key,created) VALUES(%s,%s,%s) ON CONFLICT DO NOTHING RETURNING title_key",
+            (title_key,artist_key,now)
+        ).fetchone()
+        if not title_added:
+            raise HTTPException(409, "У этого исполнителя уже есть трек с таким названием. Повторная загрузка не принята.")
         conn.execute("""INSERT INTO tracks(id,owner_id,title,artist,album,genre,lyrics,duration,audio_data,audio_type,cover_data,cover_type,created,approved,review_status)
             VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,FALSE,'pending')""",
             (tid,u["id"],data.title,data.artist,data.album,data.genre,data.lyrics,data.duration,raw,audio_type,cover_raw,cover_type,now))
