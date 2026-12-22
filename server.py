@@ -138,7 +138,12 @@ def init_db():
         )""",
         "ALTER TABLE playlists ADD COLUMN IF NOT EXISTS folder TEXT NOT NULL DEFAULT ''",
         "ALTER TABLE playlists ADD COLUMN IF NOT EXISTS collaborators JSONB NOT NULL DEFAULT '[]'::jsonb",
-        """CREATE TABLE IF NOT EXISTS artist_follows (        """CREATE TABLE IF NOT EXISTS artist_verification_requests (
+        """CREATE TABLE IF NOT EXISTS artist_follows (
+            follower_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            artist_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            created BIGINT NOT NULL, PRIMARY KEY(follower_id,artist_id)
+        )""",
+        """CREATE TABLE IF NOT EXISTS artist_verification_requests (
             id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             reason TEXT NOT NULL, evidence_links TEXT NOT NULL DEFAULT '',
             status TEXT NOT NULL DEFAULT 'pending', created BIGINT NOT NULL,
@@ -146,11 +151,6 @@ def init_db():
             review_note TEXT NOT NULL DEFAULT ''
         )""",
         "CREATE UNIQUE INDEX IF NOT EXISTS artist_verification_one_pending_idx ON artist_verification_requests(user_id) WHERE status='pending'",
-
-            follower_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-            artist_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-            created BIGINT NOT NULL, PRIMARY KEY(follower_id,artist_id)
-        )""",
         """CREATE TABLE IF NOT EXISTS notifications (
             id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             kind TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '',
