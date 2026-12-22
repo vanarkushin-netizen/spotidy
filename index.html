@@ -85,6 +85,11 @@ h1{font-size:30px;margin:0 0 8px}h2{font-size:22px;margin:0}
 .track-play .svg-ico{width:17px;height:17px}
 .track-info{cursor:default}
 .track-card{cursor:default}
+.queue-item{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:7px}
+.queue-item:hover{background:#ffffff0d}
+.queue-item-title{flex:1;min-width:0;color:white;line-height:1.4}
+.queue-item-title small{display:block;color:var(--muted);margin-top:3px}
+.queue-item .btn2{padding:7px 12px;flex:0 0 auto}
 .icon{background:none;border:0;color:#b5b5b5;font-size:19px;padding:5px}
 .icon:hover{color:white}.icon.liked{color:var(--green)}
 .field{display:flex;flex-direction:column;gap:7px;margin:13px 0;flex:1;min-width:180px}
@@ -1684,7 +1689,7 @@ function showModal(html){$("modal").innerHTML=html;$("modalBg").classList.remove
 function closeModal(){$("modalBg").classList.add("hidden")}
 async function showQueue(){
  let items=await Promise.all(queue.map(id=>get("tracks",id)));
- showModal(`<h2>Очередь воспроизведения</h2>${items.filter(Boolean).map((t,i)=>`<button class="nav" onclick="qi=${i};loadTrack(${t.id});closeModal()">♫ ${esc(t.title)} — ${esc(t.artist)}</button>`).join("")||empty("Очередь пуста","Сначала включи трек.")}`);
+ showModal(`<h2>Очередь воспроизведения</h2>${items.filter(Boolean).map((t,i)=>`<div class="queue-item"><span class="queue-item-title">${esc(t.title)}<small>${esc(t.artist||"Неизвестный исполнитель")}</small></span><button class="btn2" onclick="qi=${i};loadTrack(${t.id});closeModal()">▶ Включить</button></div>`).join("")||empty("Очередь пуста","Сначала включи трек.")}`);
 }
 function showSleep(){
  showModal(`<h2>Таймер сна</h2><p class="sub">Остановить музыку через:</p><button class="btn2" onclick="setSleep(15)">15 минут</button><button class="btn2" onclick="setSleep(30)">30 минут</button><button class="btn2" onclick="setSleep(60)">60 минут</button><button class="btn2" onclick="clearSleep()">Отменить</button>`);
