@@ -723,15 +723,17 @@ button,.card,.track,.library-item,.quick-tile,.nav,.chip,.feature-card{transitio
    <div class="logo">spot<span>idy</span></div>
    <button class="nav active" data-page="home" onclick="go('home')"><span class="ico">⌂</span>Главная</button>
    <button class="nav" data-page="search" onclick="go('search')"><span class="ico">⌕</span>Поиск</button>
-    <button class="nav" data-page="catalog" onclick="go('catalog')"><span class="ico">♫</span>Общий каталог</button>
+   <button class="nav" data-page="catalog" onclick="go('catalog')"><span class="ico">♫</span>Общий каталог</button>
+   <button class="nav" data-page="discover" onclick="go('discover')"><span class="ico">✺</span>Тебе</button>
   </div>
   <div class="side-library">
-   <div class="library-head"><span class="library-title"><span class="ico">▤</span> Твоя библиотека</span><button onclick="createPlaylist()" title="Создать плейлист" aria-label="Создать плейлист"><span class="ico">＋</span></button></div>
+   <div class="library-head">
+    <span class="library-title"><span class="ico">▤</span> Твоя медиатека</span>
+    <button onclick="createPlaylist()" title="Создать плейлист" aria-label="Создать плейлист"><span class="ico">＋</span></button>
+   </div>
    <div class="library-filter">
     <button class="chip active" onclick="libraryFilter('all',this)">Всё</button>
     <button class="chip" onclick="libraryFilter('playlist',this)">Плейлисты</button>
-    <button class="chip" onclick="libraryFilter('artist',this)">Артисты</button>
-    <button class="chip" onclick="libraryFilter('album',this)">Альбомы</button>
    </div>
    <div id="libraryItems"></div>
    <div class="library-shortcuts">
@@ -739,25 +741,17 @@ button,.card,.track,.library-item,.quick-tile,.nav,.chip,.feature-card{transitio
     <button class="nav" onclick="go('upload')"><span class="ico">↑</span>Загрузить музыку</button>
    </div>
    <details class="sidebar-more">
-    <summary>Все разделы <span>⌄</span></summary>
+    <summary>Ещё <span>⌄</span></summary>
     <div class="sidebar-more-links">
      <button class="nav" onclick="go('history')"><span class="ico">◷</span>История</button>
-     <button class="nav" onclick="go('wrapped')"><span class="ico">▥</span>Твоя статистика</button>
-     <button class="nav" onclick="go('dj')"><span class="ico">♫</span>AI DJ</button>
-     <button class="nav" onclick="go('radio')"><span class="ico">◉</span>Spotidy Radio</button>
-     <button class="nav" onclick="go('discover')"><span class="ico">✺</span>Тебе</button>
-     <button class="nav" onclick="go('playlists')"><span class="ico">▱</span>Папки и плейлисты</button>
+     <button class="nav" onclick="go('offline')"><span class="ico">↓</span>Офлайн</button>
+     <button class="nav" onclick="go('wrapped')"><span class="ico">▥</span>Статистика</button>
+     <button class="nav" onclick="go('party')"><span class="ico">◉</span>Jam-комната</button>
      <button class="nav" onclick="go('friends')"><span class="ico">♧</span>Друзья</button>
      <button class="nav" onclick="go('messages')"><span class="ico">✉</span>Сообщения</button>
-     <button class="nav" onclick="go('party')"><span class="ico">◉</span>Listening Party</button>
-     <button class="nav" onclick="go('blend')"><span class="ico">♡</span>Blend</button>
-     <button class="nav" onclick="go('offline')"><span class="ico">↓</span>Офлайн</button>
-     <button class="nav" onclick="go('store')"><span class="ico">✦</span>Магазин</button>
-     <button class="nav" onclick="go('connect')"><span class="ico">▣</span>Connect</button>
      <button class="nav" onclick="go('profile')"><span class="ico">◉</span>Профиль</button>
-     <button class="nav" onclick="go('premium')"><span class="ico">✦</span>Premium</button>
-     <button class="nav hidden" id="adminNav" onclick="go('admin')"><span class="ico">⚙</span>Админ-панель</button>
      <button class="nav" onclick="go('settings')"><span class="ico">⚙</span>Настройки</button>
+     <button class="nav hidden" id="adminNav" onclick="go('admin')"><span class="ico">⚙</span>Админ-панель</button>
      <button class="nav" onclick="logout()"><span class="ico">⇥</span>Выйти</button>
     </div>
    </details>
@@ -770,7 +764,6 @@ button,.card,.track,.library-item,.quick-tile,.nav,.chip,.feature-card{transitio
    <button class="circle" onclick="goForward()" title="Вперёд">›</button>
    <div class="search"><input id="globalSearch" placeholder="Что хочешь послушать?" oninput="globalSearch(this.value)"></div>
    <div class="top-actions">
-    <button class="premium-btn" onclick="go('premium')"><span class="ico">✦</span><span>Premium</span></button>
     <button class="profile-btn" onclick="go('profile')"><span class="avatar" id="topAvatar">S</span><span id="topName">User</span></button>
    </div>
   </header>
@@ -782,7 +775,7 @@ button,.card,.track,.library-item,.quick-tile,.nav,.chip,.feature-card{transitio
   <button data-page="search" onclick="go('search')"><span>⌕</span><small>Поиск</small></button>
   <button data-page="catalog" onclick="go('catalog')"><span>♫</span><small>Каталог</small></button>
   <button data-page="library" onclick="go('library')"><span>▤</span><small>Медиатека</small></button>
-  <button data-page="offline" onclick="go('offline')"><span>↓</span><small>Офлайн</small></button>
+  <button data-page="discover" onclick="go('discover')"><span>✺</span><small>Тебе</small></button>
   <button data-page="favorites" onclick="go('favorites')"><span>♥</span><small>Любимое</small></button>
   <button data-page="profile" onclick="go('profile')"><span>◉</span><small>Профиль</small></button>
  </nav>
@@ -918,6 +911,7 @@ let db,user,page="home",authMode="login",audio=document.getElementById("audio");
 let queue=[],qi=0,current=null,shuffle=false,repeat=false,history=[],sleepTimer=null,muted=false;
 let backStack=[],forwardStack=[],toastTimer,libraryType="all";
 let currentPageArg=null,viewSequence=0,cloudTracksSyncPromise=null,cloudLibrarySaveTimer=null,searchTimer=null,globalSearchTimer=null,searchRevision=0,trackLoadSequence=0;
+let trackCache=null,trackCacheAt=0,catalogOffset=0,catalogTotal=0,catalogItems=[],searchOffset=0,searchTotal=0,searchQuery="",searchItems=[],discoveryItems={weekly:[],release:[],daylist:[]};
 let offlineMode=localStorage.getItem("spotidyOfflineMode")==="1";
 let discordPresenceEnabled=localStorage.getItem("spotidyDiscordPresence")==="1";
 let partySyncTimer=null,partyPushTimer=null,partyPollBusy=false,partyApplying=false,partyLastState=0,partyLastPush=0;
@@ -930,9 +924,9 @@ function openDB(){return new Promise((ok,no)=>{let r=indexedDB.open(DB,1);r.onup
 function req(n,mode,action){return new Promise((ok,no)=>{let tx=db.transaction(n,mode),r=tx.objectStore(n)[action[0]](...action.slice(1));r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
 const all=n=>req(n,"readonly",["getAll"]);
 const get=(n,id)=>req(n,"readonly",["get",Number(id)]);
-const put=(n,o)=>req(n,"readwrite",["put",o]);
-const add=(n,o)=>req(n,"readwrite",["add",o]);
-const del=(n,id)=>req(n,"readwrite",["delete",Number(id)]);
+const put=(n,o)=>{if(n==="tracks"){trackCache=null;trackCacheAt=0}return req(n,"readwrite",["put",o])};
+const add=(n,o)=>{if(n==="tracks"){trackCache=null;trackCacheAt=0}return req(n,"readwrite",["add",o])};
+const del=(n,id)=>{if(n==="tracks"){trackCache=null;trackCacheAt=0}return req(n,"readwrite",["delete",Number(id)])};
 async function hash(s){if(crypto?.subtle){let x=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return [...new Uint8Array(x)].map(v=>v.toString(16).padStart(2,"0")).join("")}return "local:"+s}
 function fileURL(value){
  if(!value)return "";
@@ -1321,7 +1315,11 @@ async function init(){
   $("auth").classList.remove("hidden");
  }catch(e){$("auth").classList.remove("hidden");toast("Ошибка запуска: "+e.message)}
 }
-async function tracks(){return (await all("tracks")).filter(t=>t.status==="approved")}
+async function tracks(force=false){
+ if(!force&&trackCache&&Date.now()-trackCacheAt<15000)return trackCache.filter(t=>t.status==="approved");
+ trackCache=await all("tracks");trackCacheAt=Date.now();
+ return trackCache.filter(t=>t.status==="approved");
+}
 function empty(a,b){return `<div class="empty"><b>${esc(a)}</b>${esc(b||"")}</div>`}
 function isOfflineAvailable(t){return !!(t&&(t.offlineAudio instanceof Blob||t.file instanceof Blob))}
 function trackHTML(t,i,own=false){
@@ -1346,7 +1344,7 @@ function card(t){
 function listCard(p){return `<div class="library-item" onclick="go('playlist',${p.id})"><div class="lib-icon">♫</div><div><b>${esc(p.name)}</b><small>Плейлист</small></div></div>`}
 async function renderLibrary(){
  if(!user)return;
- let ps=(await all("playlists")).filter(p=>p.owner===user.id);
+ let ps=(await all("playlists")).filter(p=>p.owner===user.id||p.isCollaborator);
  let box=$("libraryItems");
  if(libraryType==="playlist"||libraryType==="all")box.innerHTML=ps.map(listCard).join("");
  else if(libraryType==="artist")box.innerHTML=`<button class="nav" onclick="go('artists')">♬ Все исполнители</button>`;
@@ -1382,43 +1380,28 @@ async function go(p,arg,record=true){
 async function goBack(){let x=backStack.pop();if(!x)return toast("Нет предыдущей страницы");forwardStack.push({page,arg:currentPageArg});await go(x.page,x.arg,false)}
 async function goForward(){let x=forwardStack.pop();if(!x)return toast("Нет следующей страницы");backStack.push({page,arg:currentPageArg});await go(x.page,x.arg,false)}
 async function render(p,arg){
- let c=$("content"),ts=await tracks(),mine=ts.filter(t=>t.owner===user.id);
+ const trackPages=new Set(["home","library","favorites","playlist","history","offline","artists","artist","albums","album","party","lyrics","dj","radio","blend"]);
+ let c=$("content"),ts=trackPages.has(p)?await tracks():[],mine=ts.filter(t=>t.owner===user.id);
  if(p==="home"){
-  let ps=(await all("playlists")).filter(x=>x.owner===user.id);
-  let latest=ts.slice().sort((a,b)=>b.created-a.created).slice(0,6);
-  let community=ts.slice().sort((a,b)=>b.created-a.created).slice(0,8);
-  c.innerHTML=`<div class="home-welcome"><div><div class="eyebrow">SPOTIDY • YOUR MUSIC</div><h1>Хорошего прослушивания, ${esc(user.username)}</h1><p class="sub">Находи новые треки, собирай любимую музыку и слушай вместе с сообществом.</p></div><button class="btn" onclick="go('catalog')">Открыть каталог</button></div>
-   <div class="quick-grid">
-    <button class="quick-tile" onclick="go('favorites')"><span class="quick-cover quick-fav">♥</span><b>Любимые треки</b><span class="quick-play">${svgIcon("play")}</span></button>
-    <button class="quick-tile" onclick="go('library')"><span class="quick-cover quick-library">▤</span><b>Моя медиатека</b><span class="quick-play">${svgIcon("play")}</span></button>
-    <button class="quick-tile" onclick="go('catalog')"><span class="quick-cover quick-catalog">♫</span><b>Общий каталог</b><span class="quick-play">${svgIcon("play")}</span></button>
-    <button class="quick-tile" onclick="go('upload')"><span class="quick-cover quick-upload">↑</span><b>Добавить музыку</b><span class="quick-play">${svgIcon("play")}</span></button>
-    <button class="quick-tile" onclick="go('wrapped')"><span class="quick-cover quick-stats">▥</span><b>Моя статистика</b><span class="quick-play">${svgIcon("play")}</span></button>
-    <button class="quick-tile" onclick="go('premium')"><span class="quick-cover quick-premium">✦</span><b>Spotidy Premium</b><span class="quick-play">${svgIcon("play")}</span></button>
-   </div>
-   <div class="section-head"><h2>Недавно добавленные</h2><button onclick="go('catalog')">Смотреть всё</button></div>
-   <div class="cards">${latest.map(card).join("")||empty("Пока нет музыки","Загрузи первый трек или открой общий каталог.")}</div>
-   <div class="section-head"><h2>Твои плейлисты</h2><button onclick="createPlaylist()">＋ Создать</button></div>
-   <div class="cards">${ps.map(p=>`<div class="card" onclick="go('playlist',${p.id})"><div class="cover">♫</div><b>${esc(p.name)}</b><small>${(p.trackIds||[]).length} треков</small></div>`).join("")||empty("Нет плейлистов","Создай свой первый плейлист.")}</div>
-   <div class="section-head"><h2>В музыке сообщества</h2><button onclick="go('catalog')">Открыть общий каталог</button></div>
-   <div class="tracks">${community.map((t,i)=>trackHTML(t,i)).join("")||empty("Каталог пока пуст","Загрузи первый трек — он станет доступен всем пользователям.")}</div>`;
-    }else if(p==="catalog"){
-  let sorted=ts.slice().sort((a,b)=>b.created-a.created);
-  c.innerHTML=`<div class="section-head"><div><h1>Общий каталог</h1><p class="sub">Музыка, которую загрузили пользователи Spotidy.</p></div><button class="btn2" onclick="refreshCatalog()">↻ Обновить</button></div><div class="tracks">${sorted.map((t,i)=>trackHTML(t,i,t.owner===user.id)).join("")||empty("Пока нет опубликованных треков","Загрузи свою музыку, чтобы она появилась здесь.")}</div>`;
+  await renderHomeDashboard(ts);
+ }else if(p==="catalog"){
+  await renderCatalogPage(false);
  }else if(p==="library"){
-  let allCommunity=ts.slice().sort((a,b)=>b.created-a.created);
-  let ownTracks=allCommunity.filter(t=>t.owner===user.id);
-  c.innerHTML=`<h1>Все треки Spotidy</h1><p class="sub">Общая музыкальная библиотека — здесь собраны треки всех пользователей.</p><div class="row"><button class="btn" onclick="go('upload')">＋ Добавить музыку</button><button class="btn2" onclick="go('playlists')">Мои плейлисты</button><button class="btn2" onclick="go('catalog')">Открыть каталог</button></div>
-   <div class="section-head"><div><h2>Все треки</h2><p class="sub">Общий список музыки сообщества Spotidy.</p></div><button class="btn2" onclick="go('library')">↻ Обновить</button></div>
-   <div class="tracks">${allCommunity.map((t,i)=>trackHTML(t,i,t.owner===user.id)).join("")||empty("Пока нет треков","Загрузи музыку — она появится здесь у всех пользователей.")}</div>
-   <div class="section-head"><h2>Загружено тобой</h2></div><div class="tracks">${ownTracks.map((t,i)=>trackHTML(t,i,true)).join("")||empty("Ты ещё не загружал музыку","Добавленные тобой треки будут собраны здесь.")}</div>`;
+  let ownTracks=ts.filter(t=>t.owner===user.id).sort((a,b)=>b.created-a.created);
+  let playlists=(await all("playlists")).filter(x=>x.owner===user.id||x.isCollaborator);
+  let favorites=ts.filter(t=>(user.favorites||[]).includes(t.id));
+  c.innerHTML='<div class="page-heading"><div><p class="eyebrow">YOUR COLLECTION</p><h1>Твоя медиатека</h1><p class="sub">Собранная тобой музыка и плейлисты.</p></div><div class="row"><button class="btn2" onclick="go(&quot;favorites&quot;)">♥ Любимое</button><button class="btn" onclick="go(&quot;upload&quot;)">＋ Загрузить трек</button></div></div>'+
+   '<div class="section-head"><h2>Плейлисты</h2><button onclick="createPlaylist()">＋ Создать</button></div>'+
+   '<div class="cards">'+playlists.slice(0,8).map(x=>'<div class="card" onclick="go(&quot;playlist&quot;,'+x.id+')"><div class="cover">'+svgIcon("playlist")+'</div><b>'+esc(x.name)+'</b><small>'+(x.trackIds||[]).length+' треков</small></div>').join("")+(playlists.length?'':empty("Пока нет плейлистов","Создай первый плейлист и добавляй в него любимую музыку."))+'</div>'+
+   '<div class="section-head"><h2>Любимые треки</h2><button onclick="go(&quot;favorites&quot;)">Все</button></div><div class="tracks">'+favorites.slice(0,6).map((t,i)=>trackHTML(t,i)).join("")+(favorites.length?'':empty("Здесь будет любимая музыка","Нажимай ♥ рядом с треком."))+'</div>'+
+   '<div class="section-head"><h2>Загружено тобой</h2></div><div class="tracks">'+ownTracks.slice(0,12).map((t,i)=>trackHTML(t,i,true)).join("")+(ownTracks.length?'':empty("Ты ещё не загружал музыку","Добавь свои аудиофайлы через кнопку «Загрузить трек»."))+'</div>';
  }else if(p==="playlists"){
   await renderPlaylistFoldersPage();
  }else if(p==="favorites"){
   let fav=ts.filter(t=>(user.favorites||[]).includes(t.id));
   c.innerHTML=`<h1>♥ Любимые треки</h1><p class="sub">Твоя коллекция любимой музыки.</p><button class="btn" onclick="playFavorites()">▶ Слушать всё</button><div class="tracks" style="margin-top:15px">${fav.map((t,i)=>trackHTML(t,i)).join("")||empty("Нет любимых треков","Нажми ♥ рядом с песней.")}</div>`;
  }else if(p==="search"){
-  c.innerHTML=`<h1>Поиск</h1><p class="sub">Ищи музыку, исполнителей, альбомы и жанры в своей коллекции.</p><div class="field"><input id="pageSearch" placeholder="Название трека, альбома или исполнителя..." oninput="searchPage(this.value)"></div><div id="results"></div>`;
+  c.innerHTML='<div class="page-heading"><div><p class="eyebrow">FIND YOUR NEXT TRACK</p><h1>Поиск</h1><p class="sub">Ищи по названию, исполнителю, альбому или жанру.</p></div></div><div class="field search-page-field"><input id="pageSearch" placeholder="Что хочешь послушать?" autocomplete="off" oninput="searchPage(this.value)"></div><div id="results"><div class="folder-empty">Начни вводить название или исполнителя.</div></div>';
  }else if(p==="upload"){
   c.innerHTML=`<h1>Загрузить музыку</h1><p class="sub">Добавь аудиофайл, укажи название, исполнителя и обложку.</p>
    <div class="panel">
@@ -1562,6 +1545,70 @@ async function render(p,arg){
    renderLyricsPage();
  }
 }
+
+// Render a remote catalog item into the local IndexedDB model only when it is visible.
+async function localizeCatalogItems(items){
+ const local=await tracks(),byCloud=new Map(local.filter(t=>t.cloudId).map(t=>[t.cloudId,t])),out=[];
+ for(const item of items||[]){
+  let t=byCloud.get(item.id);
+  const audioUrl=API_BASE+(item.audio_url||("/api/public/tracks/"+encodeURIComponent(item.id)+"/audio"));
+  const coverUrl=item.cover_url?API_BASE+item.cover_url:null;
+  if(t){
+   t.owner=item.owner_id===user.cloudId?user.id:null;t.ownerName=item.owner_name||"Пользователь Spotidy";
+   t.title=item.title;t.artist=item.artist;t.album=item.album||"";t.genre=item.genre||"";
+   t.lyrics=item.lyrics||"";t.duration=Number(item.duration)||0;t.status="approved";
+   t.remoteAudioUrl=audioUrl;if(!(t.cover instanceof Blob))t.cover=coverUrl;
+   await put("tracks",t);
+  }else{
+   t={cloudId:item.id,owner:item.owner_id===user.cloudId?user.id:null,ownerName:item.owner_name||"Пользователь Spotidy",
+    title:item.title,artist:item.artist,album:item.album||"",genre:item.genre||"",lyrics:item.lyrics||"",
+    duration:Number(item.duration)||0,file:null,remoteAudioUrl:audioUrl,cover:coverUrl,status:"approved",
+    created:Number(item.created||0)*1000};
+   t.id=await add("tracks",t);local.push(t);byCloud.set(item.id,t);
+  }
+  out.push(t);
+ }
+ trackCache=local;trackCacheAt=Date.now();
+ return out;
+}
+async function renderHomeDashboard(ts){
+ const playlists=(await all("playlists")).filter(x=>x.owner===user.id||x.isCollaborator);
+ const recent=(history||[]).slice(0,8).map(id=>ts.find(t=>t.id===id)).filter(Boolean);
+ const fresh=ts.slice().sort((a,b)=>(b.created||0)-(a.created||0)).slice(0,6);
+ const userTracks=ts.filter(t=>t.owner===user.id).length;
+ $("content").innerHTML=
+  '<section class="home-hero"><div class="home-hero-copy"><p class="eyebrow">SPOTIDY • YOUR MUSIC</p><h1>Хорошего прослушивания.</h1><p>Твоя музыка, плейлисты и новые находки — в одном месте.</p><div class="row"><button class="btn" onclick="go(&quot;discover&quot;)">'+svgIcon("discover")+' Для тебя</button><button class="btn2" onclick="go(&quot;upload&quot;)">'+svgIcon("plus")+' Загрузить музыку</button></div></div><div class="home-hero-art">'+svgIcon("headphones")+'</div></section>'+
+  '<div class="home-shortcuts">'+
+   '<button class="home-shortcut" onclick="go(&quot;favorites&quot;)"><span class="shortcut-art fav-art">'+svgIcon("heart")+'</span><span><b>Любимые треки</b><small>Твоя подборка</small></span><span class="shortcut-arrow">'+svgIcon("play")+'</span></button>'+
+   '<button class="home-shortcut" onclick="go(&quot;library&quot;)"><span class="shortcut-art lib-art">'+svgIcon("library")+'</span><span><b>Медиатека</b><small>'+userTracks+' твоих треков</small></span><span class="shortcut-arrow">'+svgIcon("play")+'</span></button>'+
+   '<button class="home-shortcut" onclick="createPlaylist()"><span class="shortcut-art playlist-art">'+svgIcon("playlist")+'</span><span><b>Новый плейлист</b><small>Собери свою музыку</small></span><span class="shortcut-arrow">'+svgIcon("plus")+'</span></button>'+
+  '</div>'+
+  '<div class="section-head"><div><h2>Недавно слушали</h2><p class="sub">Быстрый доступ к последним трекам.</p></div><button onclick="go(&quot;history&quot;)">История</button></div>'+
+  '<div class="cards">'+recent.slice(0,6).map(card).join("")+(recent.length?'':empty("История пока пуста","Включённые треки появятся здесь."))+'</div>'+
+  '<div class="section-head"><div><h2>Свежие загрузки</h2><p class="sub">Новые треки от сообщества Spotidy.</p></div><button onclick="go(&quot;catalog&quot;)">Весь каталог</button></div>'+
+  '<div class="cards">'+fresh.map(card).join("")+(fresh.length?'':empty("Каталог пока пуст","Загрузи первый трек."))+'</div>'+
+  '<div class="section-head"><div><h2>Твои плейлисты</h2><p class="sub">Продолжай собирать свою коллекцию.</p></div><button onclick="go(&quot;playlists&quot;)">Все плейлисты</button></div>'+
+  '<div class="cards">'+playlists.slice(0,6).map(p=>'<div class="card" onclick="go(&quot;playlist&quot;,'+p.id+')"><div class="cover">'+svgIcon("playlist")+'</div><b>'+esc(p.name)+'</b><small>'+(p.trackIds||[]).length+' треков</small></div>').join("")+(playlists.length?'':empty("Плейлистов пока нет","Нажми «Новый плейлист», чтобы создать первый."))+'</div>';
+}
+async function renderCatalogPage(append=false){
+ const c=$("content"),offset=append?catalogOffset:0;
+ if(!append){catalogOffset=0;catalogTotal=0;catalogItems=[];c.innerHTML='<div class="page-loading">'+svgIcon("waveform")+' Загружаем каталог…</div>'}
+ try{
+  const data=await apiRequest("/api/catalog?limit=36&offset="+offset);
+  const local=await localizeCatalogItems(data.items||[]);
+  catalogItems=append?catalogItems.concat(local):local;
+  catalogOffset=offset+(data.items||[]).length;catalogTotal=Number(data.total)||0;
+  c.innerHTML='<div class="page-heading"><div><p class="eyebrow">SPOTIDY COMMUNITY</p><h1>Общий каталог</h1><p class="sub">Музыка, которую загрузили пользователи Spotidy.</p></div><button class="btn2" onclick="go(&quot;upload&quot;)">'+svgIcon("plus")+' Загрузить</button></div>'+
+   '<div class="tracks">'+catalogItems.map((t,i)=>trackHTML(t,i,t.owner===user.id)).join("")+(catalogItems.length?'':empty("Пока нет опубликованных треков","Загрузи свою музыку, чтобы она появилась здесь."))+'</div>'+
+   (catalogOffset<catalogTotal?'<div class="load-more"><span class="sub">Показано '+catalogItems.length+' из '+catalogTotal+'</span><button class="btn2" onclick="loadMoreCatalog()">Показать ещё</button></div>':'<div class="load-more sub">Все '+catalogTotal+' треков загружены.</div>');
+ }catch(e){
+  const local=await tracks();const sorted=local.slice().sort((a,b)=>(b.created||0)-(a.created||0)).slice(0,36);
+  c.innerHTML='<div class="page-heading"><div><h1>Общий каталог</h1><p class="sub">Сохранённая копия каталога. Подключись к сети, чтобы обновить список.</p></div></div><div class="tracks">'+sorted.map((t,i)=>trackHTML(t,i,t.owner===user.id)).join("")+'</div>';
+  if(!sorted.length)c.innerHTML+=empty("Каталог недоступен",esc(e.message));
+ }
+}
+async function loadMoreCatalog(){return renderCatalogPage(true)}
+
 async function uploadTrack(){
  const button=$("uploadButton");
  if(!user||!localStorage.getItem(TOKEN_KEY))return toast("Сначала войди в аккаунт Spotidy.");
@@ -1832,17 +1879,34 @@ function showSleep(){
 }
 function setSleep(min){clearTimeout(sleepTimer);sleepTimer=setTimeout(()=>{audio.pause();toast("Таймер сна остановил музыку")},min*60000);closeModal();toast("Таймер установлен")}
 function clearSleep(){clearTimeout(sleepTimer);sleepTimer=null;closeModal();toast("Таймер отменён")}
-function searchPage(q){
+function searchPage(q,append=false){
  clearTimeout(searchTimer);
- const revision=++searchRevision;
+ const query=String(q||"").trim(),revision=++searchRevision;
+ if(!append){searchQuery=query;searchOffset=0;searchTotal=0;searchItems=[]}
+ if(query.length<2){
+  const el=$("results");if(el)el.innerHTML='<div class="folder-empty">Введи хотя бы 2 символа для поиска.</div>';
+  return;
+ }
  searchTimer=setTimeout(async()=>{
-  let el=$("results");if(!el)return;
-  let ts=await tracks(),query=String(q||"").trim().toLowerCase();
-  if(revision!==searchRevision||!$("results"))return;
-  let found=query?ts.filter(t=>(t.title+" "+t.artist+" "+(t.album||"")+" "+(t.genre||"")).toLowerCase().includes(query)):ts;
-  el.innerHTML=`<div class="section-head"><h2>Треки</h2><span class="sub">${found.length} результатов</span></div><div class="tracks">${found.map((t,i)=>trackHTML(t,i)).join("")||empty("Ничего не найдено","Попробуй изменить запрос.")}</div>`;
- },90);
+  const el=$("results");if(!el)return;
+  el.innerHTML=append?el.innerHTML+'<p class="sub">Загружаем…</p>':'<div class="page-loading">'+svgIcon("search")+' Ищем на сервере…</div>';
+  try{
+   const offset=append?searchOffset:0;
+   const data=await apiRequest("/api/catalog?limit=36&offset="+offset+"&q="+encodeURIComponent(query));
+   const local=await localizeCatalogItems(data.items||[]);
+   if(revision!==searchRevision||!$("results"))return;
+   searchItems=append?searchItems.concat(local):local;
+   searchOffset=offset+(data.items||[]).length;searchTotal=Number(data.total)||0;
+   $("results").innerHTML='<div class="section-head"><div><h2>Результаты</h2><span class="sub">'+searchTotal+' совпадений</span></div></div><div class="tracks">'+searchItems.map((t,i)=>trackHTML(t,i,t.owner===user.id)).join("")+(searchItems.length?'':empty("Ничего не найдено","Попробуй изменить запрос."))+'</div>'+
+    (searchOffset<searchTotal?'<div class="load-more"><button class="btn2" onclick="loadMoreSearch()">Показать ещё</button></div>':'');
+  }catch(e){
+   if(revision!==searchRevision)return;
+   const local=await tracks(),needle=query.toLowerCase(),found=local.filter(t=>(t.title+" "+t.artist+" "+(t.album||"")+" "+(t.genre||"")).toLowerCase().includes(needle));
+   $("results").innerHTML='<div class="section-head"><h2>Локальные результаты</h2></div><div class="tracks">'+found.slice(0,36).map((t,i)=>trackHTML(t,i)).join("")+(found.length?'':empty("Ничего не найдено",esc(e.message)))+'</div>';
+  }
+ },180);
 }
+async function loadMoreSearch(){return searchPage(searchQuery,true)}
 function globalSearch(q){
  clearTimeout(globalSearchTimer);
  globalSearchTimer=setTimeout(()=>{
@@ -2144,33 +2208,40 @@ function discoverTracks(mode,allTracks){
  return list.slice().sort((a,b)=>stableScore(a.id,mode+week)-stableScore(b.id,mode+week)).slice(0,30);
 }
 async function renderDiscoverPage(){
- const allTracks=await tracks(),weekly=discoverTracks("weekly",allTracks),release=discoverTracks("release",allTracks),day=discoverTracks("daylist",allTracks);
- const dayName=currentDaylistName(),genreStats={};
- (history||[]).map(id=>allTracks.find(t=>t.id===id)).filter(Boolean).forEach(t=>{const g=t.genre||"Разное";genreStats[g]=(genreStats[g]||0)+1});
- const favoriteGenre=Object.keys(genreStats).sort((a,b)=>genreStats[b]-genreStats[a])[0]||"по твоей библиотеке";
- const row=function(title,desc,mode,items){
-  return '<div class="section-head"><div><h2>'+title+'</h2><p class="sub">'+desc+'</p></div><button onclick="playDiscover(\''+mode+'\')">▶ Слушать всё</button></div>'+
-   '<div class="cards">'+items.slice(0,6).map(function(t){return '<div class="card track-card" onclick="playTrack('+t.id+')"><div class="cover">'+imageHTML(t.cover)+'</div><b>'+esc(t.title)+'</b><small>'+esc(t.artist)+'</small></div>'}).join("")+
-   (items.length?'':'<div class="folder-empty">Пока мало треков в каталоге. Загрузи музыку, чтобы подборки стали интереснее.</div>')+'</div>';
- };
- $("content").innerHTML=
-  '<div class="discover-hero"><div><p class="eyebrow">SPOTIDY • FOR YOU</p><h1>Музыка под твой момент.</h1><p class="sub">Подборки строятся по истории, жанрам и трекам, которые пользователи загрузили в Spotidy.</p><button class="btn" onclick="playDiscover(\'weekly\')">▶ Включить подборку</button></div><div class="discover-orbit">'+svgIcon("discover")+'</div></div>'+
-  '<div class="feature-grid">'+
-   '<div class="discover-card"><div class="feature-icon">'+svgIcon("calendar")+'</div><h3>Discover Weekly</h3><p>Новые для тебя треки из общего каталога. Подборка обновляется каждую неделю.</p><div class="discover-card-actions"><button class="btn" onclick="playDiscover(\'weekly\')">Слушать</button><button class="btn2" onclick="saveDiscoverPlaylist(\'weekly\')">Сохранить</button></div></div>'+
-   '<div class="discover-card"><div class="feature-icon">'+svgIcon("radio")+'</div><h3>Release Radar</h3><p>Свежие загрузки исполнителей, которых ты чаще слушаешь.</p><div class="discover-card-actions"><button class="btn" onclick="playDiscover(\'release\')">Слушать</button><button class="btn2" onclick="saveDiscoverPlaylist(\'release\')">Сохранить</button></div></div>'+
-   '<div class="discover-card"><div class="feature-icon">'+svgIcon("waveform")+'</div><h3>'+esc(dayName)+'</h3><p>Подборка под текущее время и твои привычные жанры: '+esc(favoriteGenre)+'.</p><div class="discover-card-actions"><button class="btn" onclick="playDiscover(\'daylist\')">Слушать</button><button class="btn2" onclick="saveDiscoverPlaylist(\'daylist\')">Сохранить</button></div></div>'+
-  '</div>'+
-  row("Discover Weekly","Персональная подборка на эту неделю","weekly",weekly)+
-  row("Release Radar","Новые треки знакомых тебе исполнителей","release",release)+
-  row(dayName,"Под музыку этого времени суток","daylist",day)+
-  '<div class="panel"><div class="row" style="align-items:center"><div style="flex:1;min-width:220px"><p class="eyebrow">PLAYLIST BUILDER</p><h2>Собери плейлист по настроению</h2><p class="sub">Напиши, что хочется слушать, например: «спокойный вечер», «энергичный рок» или «музыка для дороги».</p></div><div class="feature-icon">'+svgIcon("wand")+'</div></div><div class="row"><div class="field"><label>Какой вайб нужен?</label><input id="discoverPrompt" placeholder="Например: спокойная музыка для позднего вечера"></div><button class="btn" style="align-self:end;margin-bottom:13px" onclick="createMoodPlaylist()">Собрать</button></div><p class="sub">Подборка создаётся локально по названиям, исполнителям и жанрам в каталоге. Это не внешняя AI-модель.</p></div>';
+ const c=$("content");c.innerHTML='<div class="page-loading">'+svgIcon("discover")+' Подбираем музыку…</div>';
+ try{
+  const data=await apiRequest("/api/discover?hour="+new Date().getHours());
+  discoveryItems={
+   weekly:await localizeCatalogItems(data.weekly||[]),
+   release:await localizeCatalogItems(data.release||[]),
+   daylist:await localizeCatalogItems(data.daylist||[])
+  };
+  const labels={weekly:"Discover Weekly",release:"Release Radar",daylist:currentDaylistName()};
+  const descriptions={
+   weekly:"Треки, которые ты ещё не слушал.",
+   release:"Свежие загрузки исполнителей из твоей истории и избранного.",
+   daylist:"Подборка под текущее время дня и музыкальные предпочтения."
+  };
+  const row=function(mode){
+   const items=discoveryItems[mode]||[];
+   return '<section class="recommendation-section"><div class="section-head"><div><h2>'+labels[mode]+'</h2><p class="sub">'+descriptions[mode]+'</p></div><div class="row"><button class="btn2" onclick="saveDiscoverPlaylist(&quot;'+mode+'&quot;)">Сохранить</button><button class="btn" onclick="playDiscover(&quot;'+mode+'&quot;)">'+svgIcon("play")+' Слушать</button></div></div><div class="cards">'+items.slice(0,6).map(card).join("")+(items.length?'':empty("Пока мало подходящих треков","Загрузи больше музыки в общий каталог."))+'</div></section>';
+  };
+  c.innerHTML='<div class="page-heading"><div><p class="eyebrow">PICKED FOR YOU</p><h1>Тебе</h1><p class="sub">Подборки рассчитываются на сервере по твоей истории и избранному.</p></div><button class="btn2" onclick="go(&quot;discover&quot;)">'+svgIcon("refresh")+' Обновить</button></div>'+
+   '<div class="discover-hero"><div><p class="eyebrow">YOUR DAILY SOUNDTRACK</p><h2>Музыка под твой момент.</h2><p class="sub">Новые находки из библиотеки сообщества Spotidy.</p><button class="btn" onclick="playDiscover(&quot;weekly&quot;)">'+svgIcon("play")+' Включить для тебя</button></div><div class="discover-orbit">'+svgIcon("headphones")+'</div></div>'+
+   row("weekly")+row("release")+row("daylist");
+ }catch(e){
+  discoveryItems={weekly:[],release:[],daylist:[]};
+  c.innerHTML=empty("Не удалось загрузить рекомендации",esc(e.message));
+ }
 }
 async function playDiscover(mode){
- const list=discoverTracks(mode,await tracks());if(!list.length)return toast("В каталоге пока нет подходящей музыки");
- await playIds(list.map(t=>t.id));toast(mode==="weekly"?"Discover Weekly запущен":mode==="release"?"Release Radar запущен":"Daylist запущен");
+ const list=discoveryItems[mode]||[];
+ if(!list.length)return toast("В этой подборке пока нет треков");
+ await playIds(list.map(t=>t.id));
+ toast(mode==="weekly"?"Discover Weekly запущен":mode==="release"?"Release Radar запущен":"Daylist запущен");
 }
 async function saveDiscoverPlaylist(mode){
- const items=discoverTracks(mode,await tracks());if(!items.length)return toast("Пока нечего сохранять");
+ const items=discoveryItems[mode]||[];if(!items.length)return toast("Пока нечего сохранять");
  const names={weekly:"Discover Weekly",release:"Release Radar",daylist:currentDaylistName()};
  const playlist={name:names[mode],description:"Подборка Spotidy",folder:"Миксы",owner:user.id,trackIds:items.map(t=>t.id),created:Date.now()};
  try{playlist.id=await add("playlists",playlist);await syncOnePlaylist(playlist).catch(e=>console.warn("Cloud playlist sync:",e));await put("playlists",playlist);toast("Подборка сохранена в плейлисты");await go("playlists")}
